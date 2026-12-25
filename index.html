@@ -751,6 +751,73 @@
       align-items: center;
     }
 
+    .add-step-bar.key-custom-mode {
+      grid-template-columns: 145px minmax(220px, 1.2fr) minmax(150px, 1fr) 90px auto;
+    }
+
+    .key-picker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .key-picker .select {
+      flex: 1;
+      min-width: 120px;
+    }
+
+    .key-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .key-stepper .input {
+      width: 52px;
+      text-align: center;
+      padding: 6px 4px;
+    }
+
+    .key-stepper .btn-icon {
+      width: 28px;
+      height: 30px;
+      padding: 0;
+      font-weight: 700;
+    }
+
+    .key-helper-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      margin-top: -6px;
+      border-radius: var(--radius);
+      border: 1px dashed var(--border-strong);
+      background: var(--bg);
+    }
+
+    .key-chip {
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+    }
+
+    .key-chip:hover {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
     /* Tags */
     .tag-list {
       display: flex;
@@ -935,13 +1002,13 @@
       .main { padding: 16px 14px 36px; }
       .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .span-3 { grid-column: span 2; }
-      .add-step-bar { grid-template-columns: 1fr 1fr; }
+      .add-step-bar, .add-step-bar.key-custom-mode { grid-template-columns: 1fr 1fr; }
     }
 
     @media (max-width: 560px) {
       .grid-3, .grid-2, .meta-grid, .sync-meta-grid { grid-template-columns: 1fr; }
       .span-2, .span-3 { grid-column: span 1; }
-      .add-step-bar { grid-template-columns: 1fr; }
+      .add-step-bar, .add-step-bar.key-custom-mode { grid-template-columns: 1fr; }
       .step-row { flex-direction: column; align-items: stretch; }
       .step-detail { white-space: normal; }
     }
@@ -1225,7 +1292,7 @@
                 </div>
               </div>
 
-              <div class="add-step-bar">
+              <div class="add-step-bar" id="add-step-bar">
                 <select class="select" id="new-step-type" aria-label="Loại thao tác">
                   <option value="T-Code">T-Code</option>
                   <option value="Nhập mã">Nhập mã</option>
@@ -1236,9 +1303,34 @@
                   <option value="Xuất Excel">Xuất Excel</option>
                   <option value="Đồng bộ GGS">Đồng bộ GGS</option>
                 </select>
-                <input class="input" id="new-step-detail" type="text" placeholder="Chi tiết (vd: F8, Ctrl+Shift+F7, 540, 320, ZMB52...)">
-                <input class="input mono tabular" id="new-step-delay" type="number" min="0" step="250" value="2000" aria-label="Độ trễ ms" title="Độ trễ sau bước (ms)">
+                <div class="key-picker" id="new-key-picker" hidden>
+                  <select class="select" id="new-key-preset" aria-label="Chọn phím"></select>
+                  <div class="key-stepper">
+                    <button type="button" class="btn btn-sm btn-icon" id="btn-key-dec" aria-label="Giảm số lần">−</button>
+                    <span class="subtle" style="font-weight:700">×</span>
+                    <input class="input mono tabular" id="new-key-count" type="number" min="1" max="99" value="1" aria-label="Số lần nhấn" title="Số lần nhấn phím liên tiếp">
+                    <button type="button" class="btn btn-sm btn-icon" id="btn-key-inc" aria-label="Tăng số lần">+</button>
+                  </div>
+                </div>
+                <input class="input" id="new-step-detail" type="text" placeholder="vd: ZWMS, MB51, ZMB52...">
+                <input class="input mono tabular" id="new-step-delay" type="number" min="0" step="100" value="2000" aria-label="Độ trễ ms" title="Độ trễ sau bước (ms)">
                 <button type="button" class="btn btn-primary btn-sm" id="btn-add-step">+ Thêm bước</button>
+              </div>
+              <div class="key-helper-bar" id="key-helper-bar" hidden>
+                <div class="row" style="gap:5px">
+                  <span class="subtle" style="font-size:12px;font-weight:600">Chọn nhanh:</span>
+                  <button type="button" class="key-chip" data-quick-key="Tab" data-quick-count="1">Tab</button>
+                  <button type="button" class="key-chip" data-quick-key="Tab" data-quick-count="2">Tab × 2</button>
+                  <button type="button" class="key-chip" data-quick-key="Tab" data-quick-count="3">Tab × 3</button>
+                  <button type="button" class="key-chip" data-quick-key="Shift+Tab" data-quick-count="1">Shift+Tab</button>
+                  <button type="button" class="key-chip" data-quick-key="Down" data-quick-count="1">↓</button>
+                  <button type="button" class="key-chip" data-quick-key="Down" data-quick-count="3">↓ × 3</button>
+                  <button type="button" class="key-chip" data-quick-key="Up" data-quick-count="1">↑</button>
+                  <button type="button" class="key-chip" data-quick-key="Enter" data-quick-count="1">Enter</button>
+                  <button type="button" class="key-chip" data-quick-key="F8" data-quick-count="1">F8</button>
+                  <button type="button" class="key-chip" data-quick-key="Ctrl+F9" data-quick-count="1">Ctrl+F9</button>
+                </div>
+                <span class="mono subtle" id="key-au3-preview" style="font-size:12px">Send("{TAB}")</span>
               </div>
 
               <div class="stack-sm" id="job-steps-list"></div>
@@ -1527,6 +1619,213 @@
 
       function au3Esc(str) {
         return String(str ?? '').replace(/"/g, '""').replace(/\r?\n/g, '" & @CRLF & "');
+      }
+
+      // ---------- Key Presets & Repeat Helpers ----------
+      const KEY_GROUPS = [
+        {
+          label: 'Điều hướng nhanh',
+          items: [
+            { value: 'Tab', label: 'Tab (Nhảy ô)' },
+            { value: 'Shift+Tab', label: 'Shift+Tab (Lùi ô)' },
+            { value: 'Enter', label: 'Enter (Xác nhận)' },
+            { value: 'Esc', label: 'Esc (Đóng / Hủy)' },
+            { value: 'Space', label: 'Space (Cách / Tích chọn)' },
+            { value: 'Backspace', label: 'Backspace (Xóa lùi)' },
+            { value: 'Delete', label: 'Delete (Xóa)' }
+          ]
+        },
+        {
+          label: 'Phím mũi tên & di chuyển',
+          items: [
+            { value: 'Up', label: '↑ Up (Mũi tên lên)' },
+            { value: 'Down', label: '↓ Down (Mũi tên xuống)' },
+            { value: 'Left', label: '← Left (Mũi tên trái)' },
+            { value: 'Right', label: '→ Right (Mũi tên phải)' },
+            { value: 'Home', label: 'Home (Đầu dòng)' },
+            { value: 'End', label: 'End (Cuối dòng)' },
+            { value: 'PgUp', label: 'PgUp (Lên trang)' },
+            { value: 'PgDn', label: 'PgDn (Xuống trang)' }
+          ]
+        },
+        {
+          label: 'Phím SAP phổ biến',
+          items: [
+            { value: 'F8', label: 'F8 (Chạy báo cáo)' },
+            { value: 'F3', label: 'F3 (Quay lại)' },
+            { value: 'Ctrl+F9', label: 'Ctrl+F9 (Chọn Layout)' },
+            { value: 'Ctrl+Shift+F7', label: 'Ctrl+Shift+F7 (Xuất Excel)' },
+            { value: 'Shift+F4', label: 'Shift+F4' },
+            { value: 'Ctrl+S', label: 'Ctrl+S (Lưu)' },
+            { value: 'Ctrl+A', label: 'Ctrl+A (Chọn tất cả)' },
+            { value: 'Ctrl+C', label: 'Ctrl+C (Copy)' },
+            { value: 'Ctrl+V', label: 'Ctrl+V (Paste)' }
+          ]
+        },
+        {
+          label: 'Nâng cao',
+          items: [
+            { value: '__custom__', label: 'Tùy chỉnh (nhập cú pháp khác)...' }
+          ]
+        }
+      ];
+
+      const KEY_PRESET_VALUES = new Set(
+        KEY_GROUPS.flatMap((g) => g.items.map((i) => i.value)).filter((v) => v !== '__custom__')
+      );
+
+      const KEY_ALIASES = {
+        tab: 'Tab',
+        'shift+tab': 'Shift+Tab',
+        '+{tab}': 'Shift+Tab',
+        enter: 'Enter',
+        esc: 'Esc',
+        escape: 'Esc',
+        space: 'Space',
+        backspace: 'Backspace',
+        del: 'Delete',
+        delete: 'Delete',
+        up: 'Up',
+        '↑': 'Up',
+        down: 'Down',
+        '↓': 'Down',
+        left: 'Left',
+        '←': 'Left',
+        right: 'Right',
+        '→': 'Right',
+        home: 'Home',
+        end: 'End',
+        pgup: 'PgUp',
+        pgdn: 'PgDn'
+      };
+
+      const NAMED_AU3_KEYS = {
+        enter: 'ENTER',
+        tab: 'TAB',
+        esc: 'ESC',
+        escape: 'ESC',
+        space: 'SPACE',
+        backspace: 'BACKSPACE',
+        del: 'DELETE',
+        delete: 'DELETE',
+        up: 'UP',
+        down: 'DOWN',
+        left: 'LEFT',
+        right: 'RIGHT',
+        home: 'HOME',
+        end: 'END',
+        pgup: 'PGUP',
+        pgdn: 'PGDN'
+      };
+
+      function parseKeyDetail(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return { key: 'Tab', count: 1, custom: '' };
+
+        // Matches "{TAB 3}" or "{DOWN}"
+        const braceMatch = s.match(/^\{([a-zA-Z0-9]+)(?:\s+(\d{1,2}))?\}$/);
+        if (braceMatch) {
+          const nameLower = braceMatch[1].toLowerCase();
+          const count = Math.min(99, Math.max(1, parseInt(braceMatch[2] || '1', 10)));
+          const canonical = KEY_ALIASES[nameLower] || (/^f\d{1,2}$/.test(nameLower) ? nameLower.toUpperCase() : null);
+          if (canonical && KEY_PRESET_VALUES.has(canonical)) {
+            return { key: canonical, count, custom: '' };
+          }
+          return { key: '__custom__', count: 1, custom: s };
+        }
+
+        // Matches "Tab x 3", "Down × 5", "↓ x 2", "Shift+Tab * 2", "F8 2"
+        let keyPart = s;
+        let count = 1;
+        const repeatMatch = s.match(/^(.+?)\s*[x×*]\s*(\d{1,2})$/i);
+        if (repeatMatch) {
+          keyPart = repeatMatch[1].trim();
+          count = Math.min(99, Math.max(1, parseInt(repeatMatch[2], 10)));
+        } else {
+          const spaceNum = s.match(/^(tab|enter|esc|escape|space|backspace|del|delete|up|down|left|right|home|end|pgup|pgdn|f\d{1,2}|↑|↓|←|→)\s+(\d{1,2})$/i);
+          if (spaceNum) {
+            keyPart = spaceNum[1];
+            count = Math.min(99, Math.max(1, parseInt(spaceNum[2], 10)));
+          }
+        }
+
+        const lower = keyPart.toLowerCase();
+        if (KEY_ALIASES[lower] && KEY_PRESET_VALUES.has(KEY_ALIASES[lower])) {
+          return { key: KEY_ALIASES[lower], count, custom: '' };
+        }
+        const matchedPreset = Array.from(KEY_PRESET_VALUES).find((v) => v.toLowerCase() === lower);
+        if (matchedPreset) {
+          return { key: matchedPreset, count, custom: '' };
+        }
+        return { key: '__custom__', count: 1, custom: s };
+      }
+
+      function formatKeyDetail(key, count, customVal = '') {
+        if (key === '__custom__') return String(customVal || '').trim();
+        const safeCount = Math.min(99, Math.max(1, parseInt(count, 10) || 1));
+        return safeCount > 1 ? `${key} x ${safeCount}` : key;
+      }
+
+      function buildAutoItKeySpec(raw) {
+        const s = String(raw || '').trim();
+        if (!s) return { base: '', au3: '', count: 1, hasModifier: false };
+
+        // Already a braced single key like {TAB 3}
+        const braced = s.match(/^\{([a-zA-Z0-9]+)(?:\s+(\d{1,2}))?\}$/);
+        if (braced) {
+          const count = Math.min(99, Math.max(1, parseInt(braced[2] || '1', 10)));
+          const name = braced[1].toUpperCase();
+          return {
+            base: `{${name}}`,
+            au3: count > 1 ? `{${name} ${count}}` : `{${name}}`,
+            count,
+            hasModifier: false
+          };
+        }
+
+        const parsed = parseKeyDetail(s);
+        if (parsed.key === '__custom__') {
+          const rawCustom = parsed.custom;
+          const hasMod = /^[+^!]|\b(?:ctrl|shift|alt)\+/i.test(rawCustom);
+          return { base: rawCustom, au3: rawCustom, count: 1, hasModifier: hasMod };
+        }
+
+        const lower = parsed.key.toLowerCase();
+        const count = parsed.count;
+        const fnMatch = lower.match(/^(ctrl\+)?(shift\+)?(alt\+)?f(\d{1,2})$/);
+        if (fnMatch) {
+          const mods = `${fnMatch[1] ? '^' : ''}${fnMatch[2] ? '+' : ''}${fnMatch[3] ? '!' : ''}`;
+          const base = `${mods}{F${fnMatch[4]}}`;
+          const hasModifier = mods.length > 0;
+          return {
+            base,
+            au3: (!hasModifier && count > 1) ? `{F${fnMatch[4]} ${count}}` : base,
+            count,
+            hasModifier
+          };
+        }
+
+        const modNamed = lower.match(/^(ctrl\+)?(shift\+)?(alt\+)?([a-z]+)$/);
+        if (modNamed && NAMED_AU3_KEYS[modNamed[4]]) {
+          const mods = `${modNamed[1] ? '^' : ''}${modNamed[2] ? '+' : ''}${modNamed[3] ? '!' : ''}`;
+          const name = NAMED_AU3_KEYS[modNamed[4]];
+          const base = `${mods}{${name}}`;
+          const hasModifier = mods.length > 0;
+          return {
+            base,
+            au3: (!hasModifier && count > 1) ? `{${name} ${count}}` : base,
+            count,
+            hasModifier
+          };
+        }
+
+        const modChar = lower.match(/^(ctrl\+)?(shift\+)?(alt\+)?([a-z0-9])$/);
+        if (modChar && (modChar[1] || modChar[2] || modChar[3])) {
+          const base = `${modChar[1] ? '^' : ''}${modChar[2] ? '+' : ''}${modChar[3] ? '!' : ''}${modChar[4]}`;
+          return { base, au3: base, count, hasModifier: true };
+        }
+
+        return { base: s, au3: s, count: 1, hasModifier: false };
       }
 
       function showToast(msg, tone = 'ok') {
@@ -2246,15 +2545,121 @@
         }
       });
 
+      const STEP_PLACEHOLDERS = {
+        'T-Code': 'vd: ZWMS, MB51, ZMB52...',
+        'Nhập mã': 'vd: 1300 → 1001 → 101 (dấu → tự tách bằng Tab)',
+        'Phím': 'vd: +{DOWN}, Alt+Y, F12...',
+        'Click / Tọa độ': 'vd: 540, 320 (lấy bằng Au3Info.exe)',
+        'Dán List': 'vd: Dán List 1',
+        'Chờ màn hình': 'vd: Chờ kết quả tải xong',
+        'Xuất Excel': 'vd: D:\\SAP\\REPORT.xlsx',
+        'Đồng bộ GGS': 'Tên tác vụ GGS (vd: tonkho)'
+      };
+
+      function buildKeyOptionsHtml(selectedValue = 'Tab') {
+        return KEY_GROUPS.map((g) => (
+          `<optgroup label="${esc(g.label)}">` +
+          g.items.map((it) => `<option value="${esc(it.value)}" ${it.value === selectedValue ? 'selected' : ''}>${esc(it.label)}</option>`).join('') +
+          `</optgroup>`
+        )).join('');
+      }
+
+      function clampKeyCount(v) {
+        const n = parseInt(v, 10);
+        if (Number.isNaN(n) || n < 1) return 1;
+        return Math.min(99, n);
+      }
+
+      function updateAddKeyUi() {
+        const type = $('#new-step-type').value;
+        const isKey = type === 'Phím';
+        const picker = $('#new-key-picker');
+        const detailInput = $('#new-step-detail');
+        const helperBar = $('#key-helper-bar');
+        const bar = $('#add-step-bar');
+        detailInput.placeholder = STEP_PLACEHOLDERS[type] || 'Chi tiết bước thao tác...';
+
+        if (!isKey) {
+          picker.hidden = true;
+          helperBar.hidden = true;
+          detailInput.hidden = false;
+          bar.classList.remove('key-mode', 'key-custom-mode');
+          return;
+        }
+
+        const keyVal = $('#new-key-preset').value;
+        const count = clampKeyCount($('#new-key-count').value);
+        $('#new-key-count').value = count;
+        const isCustom = keyVal === '__custom__';
+        picker.hidden = false;
+        helperBar.hidden = false;
+        detailInput.hidden = !isCustom;
+        bar.classList.toggle('key-mode', !isCustom);
+        bar.classList.toggle('key-custom-mode', isCustom);
+
+        const detailPreview = formatKeyDetail(keyVal, count, detailInput.value);
+        const spec = buildAutoItKeySpec(detailPreview || keyVal);
+        const previewText = spec.count > 1 && spec.hasModifier
+          ? `For $i = 1 To ${spec.count} → Send("${spec.base}")`
+          : `Send("${spec.au3}")`;
+        $('#key-au3-preview').textContent = previewText;
+      }
+
+      $('#new-key-preset').innerHTML = buildKeyOptionsHtml('Tab');
+      $('#new-step-type').addEventListener('change', () => {
+        if ($('#new-step-type').value === 'Phím' && Number($('#new-step-delay').value) >= 1500) {
+          $('#new-step-delay').value = '300';
+        }
+        updateAddKeyUi();
+      });
+      $('#new-key-preset').addEventListener('change', updateAddKeyUi);
+      $('#new-key-count').addEventListener('input', updateAddKeyUi);
+      $('#new-step-detail').addEventListener('input', () => {
+        if ($('#new-step-type').value === 'Phím') updateAddKeyUi();
+      });
+      $('#btn-key-dec').addEventListener('click', () => {
+        $('#new-key-count').value = Math.max(1, clampKeyCount($('#new-key-count').value) - 1);
+        updateAddKeyUi();
+      });
+      $('#btn-key-inc').addEventListener('click', () => {
+        $('#new-key-count').value = Math.min(99, clampKeyCount($('#new-key-count').value) + 1);
+        updateAddKeyUi();
+      });
+      $('#key-helper-bar').addEventListener('click', (e) => {
+        const chip = e.target.closest('[data-quick-key]');
+        if (!chip) return;
+        $('#new-step-type').value = 'Phím';
+        $('#new-key-preset').value = chip.dataset.quickKey;
+        $('#new-key-count').value = chip.dataset.quickCount || '1';
+        updateAddKeyUi();
+        $('#btn-add-step').focus();
+      });
+      updateAddKeyUi();
+
       $('#btn-add-step').addEventListener('click', () => {
         const job = state.jobs[currentJobKey];
         if (!job) return;
         const type = $('#new-step-type').value;
-        const detail = $('#new-step-detail').value.trim();
-        const delay = Math.max(0, parseInt($('#new-step-delay').value, 10) || 2000);
-        if (!detail) { showToast('Hãy nhập chi tiết bước thao tác.', 'warn'); return; }
+        let detail;
+        if (type === 'Phím') {
+          const keyVal = $('#new-key-preset').value;
+          const count = clampKeyCount($('#new-key-count').value);
+          detail = formatKeyDetail(keyVal, count, $('#new-step-detail').value);
+          if (!detail) { showToast('Hãy nhập tổ hợp phím tùy chỉnh.', 'warn'); return; }
+        } else {
+          detail = $('#new-step-detail').value.trim();
+          if (!detail) { showToast('Hãy nhập chi tiết bước thao tác.', 'warn'); return; }
+        }
+        const rawDelay = parseInt($('#new-step-delay').value, 10);
+        const delay = Number.isNaN(rawDelay) ? 2000 : Math.max(0, rawDelay);
         job.steps.push({ type, detail, delay });
-        $('#new-step-detail').value = '';
+        if (type === 'Phím') {
+          $('#new-key-count').value = '1';
+          if ($('#new-key-preset').value === '__custom__') $('#new-step-detail').value = '';
+          updateAddKeyUi();
+        } else {
+          $('#new-step-detail').value = '';
+        }
         saveState(true);
         renderJobs();
         renderWorkflows();
@@ -2279,23 +2684,75 @@
           const i = Number(edit.dataset.stepEdit);
           const s = job.steps[i];
           const types = ['T-Code', 'Nhập mã', 'Phím', 'Click / Tọa độ', 'Dán List', 'Chờ màn hình', 'Xuất Excel', 'Đồng bộ GGS'];
+          const parsedKey = parseKeyDetail(s.detail);
           openModal(`Sửa bước #${String(i + 1).padStart(2, '0')}`, `
             <label class="field"><span class="field-label">Loại thao tác</span>
               <select class="select" id="m-step-type">${types.map((t) => `<option value="${esc(t)}" ${t === s.type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
             </label>
-            <label class="field"><span class="field-label">Chi tiết</span><input class="input" id="m-step-detail" value="${esc(s.detail)}"></label>
-            <label class="field"><span class="field-label">Độ trễ (ms)</span><input class="input mono" type="number" min="0" step="250" id="m-step-delay" value="${esc(s.delay)}"></label>
+            <div class="stack-sm" id="m-key-picker" ${s.type === 'Phím' ? '' : 'hidden'}>
+              <span class="field-label">Chọn phím &amp; số lần nhấn</span>
+              <div class="key-picker">
+                <select class="select" id="m-key-preset">${buildKeyOptionsHtml(parsedKey.key)}</select>
+                <div class="key-stepper">
+                  <button type="button" class="btn btn-sm btn-icon" id="m-key-dec" aria-label="Giảm">−</button>
+                  <span class="subtle" style="font-weight:700">×</span>
+                  <input class="input mono tabular" type="number" id="m-key-count" min="1" max="99" value="${parsedKey.count}" aria-label="Số lần nhấn">
+                  <button type="button" class="btn btn-sm btn-icon" id="m-key-inc" aria-label="Tăng">+</button>
+                </div>
+              </div>
+              <span class="mono subtle" id="m-key-preview" style="font-size:12px"></span>
+            </div>
+            <label class="field" id="m-detail-wrap"><span class="field-label" id="m-detail-label">Chi tiết</span><input class="input" id="m-step-detail" value="${esc(s.type === 'Phím' ? (parsedKey.key === '__custom__' ? parsedKey.custom : '') : s.detail)}"></label>
+            <label class="field"><span class="field-label">Độ trễ (ms)</span><input class="input mono" type="number" min="0" step="100" id="m-step-delay" value="${esc(s.delay)}"></label>
           `, () => {
-            const detail = $('#m-step-detail').value.trim();
-            if (!detail) { showToast('Chi tiết không được để trống.', 'warn'); return false; }
+            const type = $('#m-step-type').value;
+            let detail;
+            if (type === 'Phím') {
+              detail = formatKeyDetail($('#m-key-preset').value, clampKeyCount($('#m-key-count').value), $('#m-step-detail').value);
+              if (!detail) { showToast('Hãy nhập tổ hợp phím tùy chỉnh.', 'warn'); return false; }
+            } else {
+              detail = $('#m-step-detail').value.trim();
+              if (!detail) { showToast('Chi tiết không được để trống.', 'warn'); return false; }
+            }
+            const rawDelay = parseInt($('#m-step-delay').value, 10);
             job.steps[i] = {
-              type: $('#m-step-type').value,
+              type,
               detail,
-              delay: Math.max(0, parseInt($('#m-step-delay').value, 10) || 0)
+              delay: Number.isNaN(rawDelay) ? 0 : Math.max(0, rawDelay)
             };
             saveState(true);
             renderJobs();
           });
+
+          const syncModalKeyUi = () => {
+            const isKey = $('#m-step-type').value === 'Phím';
+            const isCustom = $('#m-key-preset').value === '__custom__';
+            $('#m-key-picker').hidden = !isKey;
+            $('#m-detail-wrap').hidden = isKey && !isCustom;
+            $('#m-detail-label').textContent = isKey ? 'Phím tùy chỉnh (cú pháp AutoIt)' : 'Chi tiết';
+            if (isKey) {
+              const cnt = clampKeyCount($('#m-key-count').value);
+              $('#m-key-count').value = cnt;
+              const det = formatKeyDetail($('#m-key-preset').value, cnt, $('#m-step-detail').value);
+              const spec = buildAutoItKeySpec(det || $('#m-key-preset').value);
+              $('#m-key-preview').textContent = spec.count > 1 && spec.hasModifier
+                ? `AutoIt: For $i = 1 To ${spec.count} → Send("${spec.base}")`
+                : `AutoIt: Send("${spec.au3}")`;
+            }
+          };
+          $('#m-step-type').addEventListener('change', syncModalKeyUi);
+          $('#m-key-preset').addEventListener('change', syncModalKeyUi);
+          $('#m-key-count').addEventListener('input', syncModalKeyUi);
+          $('#m-step-detail').addEventListener('input', syncModalKeyUi);
+          $('#m-key-dec').addEventListener('click', () => {
+            $('#m-key-count').value = Math.max(1, clampKeyCount($('#m-key-count').value) - 1);
+            syncModalKeyUi();
+          });
+          $('#m-key-inc').addEventListener('click', () => {
+            $('#m-key-count').value = Math.min(99, clampKeyCount($('#m-key-count').value) + 1);
+            syncModalKeyUi();
+          });
+          syncModalKeyUi();
           return;
         } else {
           return;
@@ -2784,36 +3241,16 @@
 
       // ---------- Code Generators ----------
       function mapKeyToAutoIt(raw) {
-        const s = String(raw || '').trim();
-        const lower = s.toLowerCase();
-        const fnMatch = lower.match(/^(ctrl\+)?(shift\+)?(alt\+)?f(\d{1,2})$/);
-        if (fnMatch) {
-          return `${fnMatch[1] ? '^' : ''}${fnMatch[2] ? '+' : ''}${fnMatch[3] ? '!' : ''}{F${fnMatch[4]}}`;
+        const { au3 } = buildAutoItKeySpec(raw);
+        return au3;
+      }
+
+      function buildAutoItForKey(raw) {
+        const spec = buildAutoItKeySpec(raw);
+        if (spec.count > 1 && spec.hasModifier) {
+          return `    For $i = 1 To ${spec.count}\n        Send("${au3Esc(spec.base)}")\n        Sleep(80)\n    Next`;
         }
-        const namedKeys = {
-          enter: '{ENTER}',
-          tab: '{TAB}',
-          esc: '{ESC}',
-          escape: '{ESC}',
-          space: '{SPACE}',
-          backspace: '{BACKSPACE}',
-          del: '{DELETE}',
-          delete: '{DELETE}',
-          up: '{UP}',
-          down: '{DOWN}',
-          left: '{LEFT}',
-          right: '{RIGHT}',
-          home: '{HOME}',
-          end: '{END}',
-          pgup: '{PGUP}',
-          pgdn: '{PGDN}'
-        };
-        if (namedKeys[lower]) return namedKeys[lower];
-        const modMatch = lower.match(/^(ctrl\+)?(shift\+)?(alt\+)?([a-z0-9])$/);
-        if (modMatch && (modMatch[1] || modMatch[2] || modMatch[3])) {
-          return `${modMatch[1] ? '^' : ''}${modMatch[2] ? '+' : ''}${modMatch[3] ? '!' : ''}${modMatch[4]}`;
-        }
-        return s;
+        return `    Send("${au3Esc(spec.au3)}")`;
       }
 
       function stepToAutoIt(step, job) {
@@ -2824,8 +3261,7 @@
           return `    Send("/n${au3Esc(code)}", 1) ; Mở T-Code ${code}\n    Send("{ENTER}")\n    Sleep(${ms})`;
         }
         if (step.type === 'Phím') {
-          const k = mapKeyToAutoIt(detail);
-          return `    Send("${au3Esc(k)}") ; Phím: ${detail}\n    Sleep(${ms})`;
+          return `${buildAutoItForKey(detail)} ; Phím: ${detail}\n    Sleep(${ms})`;
         }
         if (step.type === 'Dán List') {
           return `    ClipPut($g_List1)\n    Send("^v") ; ${detail}\n    Sleep(${ms})`;
