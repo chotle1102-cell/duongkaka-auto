@@ -1817,6 +1817,9 @@
       $('#modal-confirm').addEventListener('click', () => {
         if (modalConfirmCb && modalConfirmCb() !== false) closeModal();
       });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !$('#modal-backdrop').hidden) closeModal();
+      });
 
       // ---------- Sync Badges & Status ----------
       function updateGlobalIndicators() {
@@ -2397,6 +2400,7 @@
                   <span class="pill">Tab: ${esc(t.sheetTab || 'Sheet1')}</span>
                 </div>
                 <div class="row">
+                  <button type="button" class="btn btn-ghost btn-sm btn-icon" data-sync-edit="${esc(t.id)}" title="Sửa tác vụ" aria-label="Sửa ${esc(t.name)}">✎</button>
                   <button type="button" class="btn btn-ghost btn-sm btn-icon" data-sync-del="${esc(t.id)}" title="Xóa tác vụ" aria-label="Xóa ${esc(t.name)}">✕</button>
                   <button type="button" class="switch" role="switch" aria-checked="${t.enabled}" data-sync-toggle="${esc(t.id)}" aria-label="Bật tắt ${esc(t.name)}"></button>
                 </div>
@@ -2417,12 +2421,51 @@
         updateGlobalIndicators();
       }
 
+      function openSyncTaskModal(task) {
+        openModal(`Sửa tác vụ đồng bộ: ${task.name}`, `
+          <label class="field"><span class="field-label">Tên tác vụ</span><input class="input" id="m-sync-name" value="${esc(task.name)}"></label>
+          <label class="field"><span class="field-label">Đường dẫn file Excel nguồn</span><input class="input mono" id="m-sync-path" value="${esc(task.excelPath)}"></label>
+          <div class="grid-2">
+            <label class="field"><span class="field-label">Tên tab Sheet đích</span><input class="input mono" id="m-sync-tab" value="${esc(task.sheetTab || 'Sheet1')}"></label>
+            <label class="field"><span class="field-label">Chế độ ghi</span>
+              <select class="select" id="m-sync-mode">
+                <option value="clear_keep_header" ${task.mode === 'clear_keep_header' ? 'selected' : ''}>Xóa cũ, giữ dòng 1 tiêu đề</option>
+                <option value="append_last_row" ${task.mode === 'append_last_row' ? 'selected' : ''}>Ghi nối tiếp dòng cuối</option>
+                <option value="replace_all" ${task.mode === 'replace_all' ? 'selected' : ''}>Ghi đè toàn bộ (cả tiêu đề)</option>
+              </select>
+            </label>
+          </div>
+          <label class="field"><span class="field-label">Link / ID GGS riêng (để trống = dùng link chung)</span><input class="input mono" id="m-sync-sid" value="${esc(task.sheetId || '')}" placeholder="Tùy chọn..."></label>
+        `, () => {
+          const name = $('#m-sync-name').value.trim();
+          const excelPath = $('#m-sync-path').value.trim();
+          if (!name || !excelPath) { showToast('Hãy nhập đủ tên tác vụ và đường dẫn Excel.', 'warn'); return false; }
+          const rawSheet = $('#m-sync-sid').value.trim();
+          if (rawSheet && !extractSheetId(rawSheet)) {
+            showToast('Link/ID GGS riêng không hợp lệ (không dùng link /d/e/).', 'warn');
+            return false;
+          }
+          task.name = name;
+          task.excelPath = excelPath;
+          task.sheetTab = $('#m-sync-tab').value.trim() || name || 'Sheet1';
+          task.mode = $('#m-sync-mode').value;
+          task.sheetId = rawSheet ? extractSheetId(rawSheet) : '';
+          saveState(true);
+          renderSyncTasks();
+          showToast('Đã cập nhật tác vụ đồng bộ!', 'ok');
+        });
+      }
+
       $('#sync-tasks-container').addEventListener('click', (e) => {
         const tg = e.target.closest('[data-sync-toggle]');
+        const edit = e.target.closest('[data-sync-edit]');
         const del = e.target.closest('[data-sync-del]');
         if (tg) {
           const item = state.syncTasks.find((t) => t.id === tg.dataset.syncToggle);
           if (item) { item.enabled = !item.enabled; saveState(true); renderSyncTasks(); }
+        } else if (edit) {
+          const item = state.syncTasks.find((t) => t.id === edit.dataset.syncEdit);
+          if (item) openSyncTaskModal(item);
         } else if (del) {
           state.syncTasks = state.syncTasks.filter((t) => t.id !== del.dataset.syncDel);
           saveState(true);
@@ -2435,6 +2478,10 @@
         const excelPath = $('#sync-path').value.trim();
         const sheetTab = $('#sync-tab-name').value.trim() || name || 'Sheet1';
         const rawSheet = $('#sync-sheet-id').value.trim();
+        if (rawSheet && !extractSheetId(rawSheet)) {
+          showToast('Link/ID GGS riêng không hợp lệ (không dùng link /d/e/).', 'warn');
+          return;
+        }
         const sheetId = rawSheet ? extractSheetId(rawSheet) : '';
         const mode = $('#sync-mode').value;
         if (!name || !excelPath) { showToast('Hãy nhập tên tác vụ và đường dẫn Excel.', 'warn'); return; }
@@ -2449,10 +2496,17 @@
       });
 
       // ---------- Live GGS Test & Direct CSV Upload ----------
-      async function postToGas(payload) {
+      function getValidatedGasUrl() {
         const url = state.config.gasUrl.trim();
-        if (!url) {
-          throw new Error('Anh chưa nhập Link Web App Apps Script (/exec) ở tab Bảng chạy luồng.');
+        if (!url) throw new Error('Anh chưa nhập Link Web App Apps Script (/exec) ở tab Bảng chạy luồng.');
+        if (!/^https?:\/\//i.test(url)) throw new Error('Link Web App phải bắt đầu bằng https:// hoặc http://');
+        return url;
+      }
+
+      async function postToGas(payload) {
+        const url = getValidatedGasUrl();
+        if (state.config.ggsLink.includes('/spreadsheets/d/e/') && !payload.sheetId) {
+          throw new Error('Link Google Sheets dạng /d/e/ là chỉ xem — hãy dán link /d/<ID>/edit.');
         }
         const res = await fetch(url, {
           method: 'POST',
@@ -2463,28 +2517,51 @@
           })
         });
         const text = await res.text();
-        try { return JSON.parse(text); } catch { return { ok: res.ok, raw: text.slice(0, 240) }; }
+        let data;
+        try {
+          data = JSON.parse(text);
+        } catch {
+          if (!res.ok) throw new Error(`HTTP ${res.status}: ${text.slice(0, 180)}`);
+          throw new Error(`Phản hồi không phải JSON từ Web App (HTTP ${res.status}). Kiểm tra Deploy: Execute as Me & Access Anyone.`);
+        }
+        if (!res.ok || (data && data.ok === false)) {
+          throw new Error(data && data.error ? data.error : `HTTP ${res.status}: ${JSON.stringify(data)}`);
+        }
+        return data;
       }
 
       $('#btn-test-ggs-get').addEventListener('click', async () => {
+        const btn = $('#btn-test-ggs-get');
         const out = $('#ggs-test-result');
-        const url = state.config.gasUrl.trim();
-        if (!url) { out.textContent = '⚠ Chưa có link Web App Apps Script (/exec).'; return; }
+        btn.disabled = true;
         out.textContent = 'Đang kiểm tra kết nối GET...';
         try {
+          const url = getValidatedGasUrl();
           const res = await fetch(url, { method: 'GET' });
           const text = await res.text();
-          out.textContent = `✓ HTTP ${res.status}: ${text.slice(0, 260)}`;
+          let data = null;
+          try { data = JSON.parse(text); } catch {}
+          if (!res.ok || (data && data.ok === false)) {
+            throw new Error(data && data.error ? data.error : `HTTP ${res.status}: ${text.slice(0, 180)}`);
+          }
+          if (!data) {
+            throw new Error(`Web App trả HTML/text thay vì JSON (HTTP ${res.status}). Kiểm tra quyền truy cập "Anyone".`);
+          }
+          out.textContent = `✓ HTTP ${res.status}: ${JSON.stringify(data)}`;
           showToast('Kết nối Web App thành công!', 'ok');
         } catch (err) {
-          out.textContent = `✕ Không thể gọi GET (${err.message}). Kiểm tra Deploy Web app: "Execute as: Me" và "Who has access: Anyone".`;
+          out.textContent = `✕ Không thể gọi GET (${err.message}).`;
           showToast('Lỗi kết nối Web App.', 'err');
+        } finally {
+          btn.disabled = false;
         }
       });
 
       $('#btn-test-ggs-post').addEventListener('click', async () => {
+        const btn = $('#btn-test-ggs-post');
         const out = $('#ggs-test-result');
         const sheetId = extractSheetId(state.config.ggsLink);
+        btn.disabled = true;
         out.textContent = 'Đang gửi 1 dòng thử nghiệm lên Google Sheets...';
         try {
           const data = await postToGas({
@@ -2499,13 +2576,18 @@
         } catch (err) {
           out.textContent = `✕ Lỗi gửi POST: ${err.message}`;
           showToast(err.message, 'err');
+        } finally {
+          btn.disabled = false;
         }
       });
 
       function parseDelimitedText(text) {
         const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.length > 0);
         if (!lines.length) return [];
-        const delim = lines[0].includes('\t') ? '\t' : ',';
+        const first = lines[0];
+        const delim = first.includes('\t')
+          ? '\t'
+          : (!first.includes(',') && first.includes(';') ? ';' : ',');
         return lines.map((line) => {
           const cells = [];
           let cur = '';
@@ -2549,10 +2631,12 @@
 
       $('#btn-upload-csv').addEventListener('click', async () => {
         if (!parsedCsvRows || !parsedCsvRows.length) return;
+        const btn = $('#btn-upload-csv');
         const skip = $('#csv-skip-header').checked;
         const rows = skip ? parsedCsvRows.slice(1) : parsedCsvRows;
         const out = $('#ggs-test-result');
         if (!rows.length) { showToast('Không còn dòng dữ liệu nào sau khi bỏ tiêu đề.', 'warn'); return; }
+        btn.disabled = true;
         out.textContent = `Đang đẩy ${rows.length} dòng lên Google Sheets...`;
         try {
           const res = await postToGas({
@@ -2562,12 +2646,15 @@
             jobName: 'csv_browser_upload',
             rows
           });
-          out.textContent = `✓ Đã đẩy xong: ${JSON.stringify(res)}`;
-          appendLog(`[GGS] Đẩy trực tiếp ${rows.length} dòng từ CSV thành công.`, 'ok');
-          showToast(`Đã đẩy ${rows.length} dòng lên GGS!`, 'ok');
+          const written = res && typeof res.rowsWritten === 'number' ? res.rowsWritten : rows.length;
+          out.textContent = `✓ Đã đẩy ${written} dòng: ${JSON.stringify(res)}`;
+          appendLog(`[GGS] Đẩy trực tiếp ${written} dòng từ CSV thành công.`, 'ok');
+          showToast(`Đã đẩy ${written} dòng lên GGS!`, 'ok');
         } catch (err) {
           out.textContent = `✕ Lỗi đẩy CSV: ${err.message}`;
           showToast(err.message, 'err');
+        } finally {
+          btn.disabled = !parsedCsvRows || parsedCsvRows.length === 0;
         }
       });
 
@@ -2581,11 +2668,39 @@
             </div>
             <div class="row" style="flex:1;justify-content:flex-end">
               <input class="input mono" type="password" style="max-width:200px" value="${esc(a.pass)}" placeholder="Mật khẩu (tùy chọn)" data-acc-pass="${esc(a.id)}" aria-label="Mật khẩu ${esc(a.name)}">
+              <button type="button" class="btn btn-ghost btn-sm btn-icon" data-acc-edit="${esc(a.id)}" title="Sửa tài khoản" aria-label="Sửa ${esc(a.name)}">✎</button>
               <button type="button" class="btn btn-ghost btn-sm btn-icon" data-acc-del="${esc(a.id)}" title="Xóa tài khoản" aria-label="Xóa">✕</button>
             </div>
           </div>
         `).join('');
         updateGlobalIndicators();
+      }
+
+      function openAccountModal(acc = null) {
+        const isNew = !acc;
+        openModal(isNew ? 'Thêm tài khoản SAP' : 'Chỉnh sửa tài khoản SAP', `
+          <label class="field"><span class="field-label">Tên gợi nhớ</span><input class="input" id="m-acc-name" value="${esc(acc ? acc.name : '')}" placeholder="vd: Kho 1300"></label>
+          <div class="grid-2">
+            <label class="field"><span class="field-label">Username SAP</span><input class="input mono" id="m-acc-user" value="${esc(acc ? acc.user : '')}" placeholder="vd: sap_user"></label>
+            <label class="field"><span class="field-label">Hệ thống / Connection</span><input class="input" id="m-acc-sys" value="${esc(acc ? (acc.system || '') : '')}" placeholder="vd: PRD"></label>
+          </div>
+        `, () => {
+          const name = $('#m-acc-name').value.trim();
+          const user = $('#m-acc-user').value.trim();
+          if (!name || !user) { showToast('Nhập đủ tên và username.', 'warn'); return false; }
+          const system = $('#m-acc-sys').value.trim() || 'SAP';
+          if (isNew) {
+            state.accounts.push({ id: uid('acc'), name, user, pass: '', system });
+          } else {
+            acc.name = name;
+            acc.user = user;
+            acc.system = system;
+          }
+          saveState(true);
+          renderAccounts();
+          renderWorkflows();
+          showToast(isNew ? 'Đã thêm tài khoản SAP!' : 'Đã cập nhật tài khoản SAP!', 'ok');
+        });
       }
 
       $('#accounts-list').addEventListener('input', (e) => {
@@ -2596,31 +2711,20 @@
       });
 
       $('#accounts-list').addEventListener('click', (e) => {
+        const edit = e.target.closest('[data-acc-edit]');
         const del = e.target.closest('[data-acc-del]');
-        if (!del) return;
-        state.accounts = state.accounts.filter((a) => a.id !== del.dataset.accDel);
-        saveState(true);
-        renderAccounts();
-        renderWorkflows();
-      });
-
-      $('#btn-add-account').addEventListener('click', () => {
-        openModal('Thêm tài khoản SAP', `
-          <label class="field"><span class="field-label">Tên gợi nhớ</span><input class="input" id="m-acc-name" placeholder="vd: Kho 1300"></label>
-          <div class="grid-2">
-            <label class="field"><span class="field-label">Username SAP</span><input class="input mono" id="m-acc-user" placeholder="vd: sap_user"></label>
-            <label class="field"><span class="field-label">Hệ thống / Connection</span><input class="input" id="m-acc-sys" placeholder="vd: PRD"></label>
-          </div>
-        `, () => {
-          const name = $('#m-acc-name').value.trim();
-          const user = $('#m-acc-user').value.trim();
-          if (!name || !user) { showToast('Nhập đủ tên và username.', 'warn'); return false; }
-          state.accounts.push({ id: uid('acc'), name, user, pass: '', system: $('#m-acc-sys').value.trim() || 'SAP' });
+        if (edit) {
+          const acc = state.accounts.find((a) => a.id === edit.dataset.accEdit);
+          if (acc) openAccountModal(acc);
+        } else if (del) {
+          state.accounts = state.accounts.filter((a) => a.id !== del.dataset.accDel);
           saveState(true);
           renderAccounts();
           renderWorkflows();
-        });
+        }
       });
+
+      $('#btn-add-account').addEventListener('click', () => openAccountModal(null));
 
       function renderPopups() {
         const actionNames = { '!y': 'Alt+Y', '!a': 'Alt+A', '{ENTER}': 'Enter', '{ESC}': 'Esc', 'PAUSE': 'Tạm dừng' };
@@ -2686,10 +2790,29 @@
         if (fnMatch) {
           return `${fnMatch[1] ? '^' : ''}${fnMatch[2] ? '+' : ''}${fnMatch[3] ? '!' : ''}{F${fnMatch[4]}}`;
         }
-        if (lower === 'enter') return '{ENTER}';
-        if (lower === 'tab') return '{TAB}';
-        if (lower === 'esc' || lower === 'escape') return '{ESC}';
-        if (lower === 'space') return '{SPACE}';
+        const namedKeys = {
+          enter: '{ENTER}',
+          tab: '{TAB}',
+          esc: '{ESC}',
+          escape: '{ESC}',
+          space: '{SPACE}',
+          backspace: '{BACKSPACE}',
+          del: '{DELETE}',
+          delete: '{DELETE}',
+          up: '{UP}',
+          down: '{DOWN}',
+          left: '{LEFT}',
+          right: '{RIGHT}',
+          home: '{HOME}',
+          end: '{END}',
+          pgup: '{PGUP}',
+          pgdn: '{PGDN}'
+        };
+        if (namedKeys[lower]) return namedKeys[lower];
+        const modMatch = lower.match(/^(ctrl\+)?(shift\+)?(alt\+)?([a-z0-9])$/);
+        if (modMatch && (modMatch[1] || modMatch[2] || modMatch[3])) {
+          return `${modMatch[1] ? '^' : ''}${modMatch[2] ? '+' : ''}${modMatch[3] ? '!' : ''}${modMatch[4]}`;
+        }
         return s;
       }
 
@@ -2698,7 +2821,7 @@
         const detail = step.detail || '';
         if (step.type === 'T-Code') {
           const code = detail.replace(/^\/n/i, '').trim();
-          return `    Send("/n${au3Esc(code)}{ENTER}") ; Mở T-Code ${code}\n    Sleep(${ms})`;
+          return `    Send("/n${au3Esc(code)}", 1) ; Mở T-Code ${code}\n    Send("{ENTER}")\n    Sleep(${ms})`;
         }
         if (step.type === 'Phím') {
           const k = mapKeyToAutoIt(detail);
@@ -2723,7 +2846,7 @@
           const delLine = state.safety.deleteOldFile
             ? `    If FileExists(${au3Path}) Then FileDelete(${au3Path})\n`
             : '';
-          return `${delLine}    Send("^+{F7}") ; Mở xuất Excel SAP\n    Sleep(1500)\n    Send(${au3Path} & "{ENTER}")\n    Sleep(${ms})`;
+          return `${delLine}    Send("^+{F7}") ; Mở xuất Excel SAP\n    Sleep(1500)\n    Send(${au3Path}, 1)\n    Send("{ENTER}")\n    _WaitForFileReady(${au3Path}, $g_ExportTimeout)\n    Sleep(${ms})`;
         }
         if (step.type === 'Đồng bộ GGS') {
           const task = state.syncTasks.find((t) => t.name === detail) || state.syncTasks[0];
@@ -2735,15 +2858,27 @@
           const sid = task && task.sheetId ? task.sheetId : '$g_GoogleSheetId';
           const sidExpr = sid === '$g_GoogleSheetId' ? '$g_GoogleSheetId' : `"${au3Esc(sid)}"`;
           const mode = task ? task.mode : state.config.ggsMode;
-          return `    _UploadToGoogleSheets(${au3Path}, ${sidExpr}, "${au3Esc(tab)}", "${au3Esc(mode)}")\n    Sleep(${ms})`;
+          const jobTag = task ? task.name : (detail || 'duongkaka_auto');
+          return `    _UploadToGoogleSheets(${au3Path}, ${sidExpr}, "${au3Esc(tab)}", "${au3Esc(mode)}", "${au3Esc(jobTag)}")\n    Sleep(${ms})`;
         }
-        return `    Send("${au3Esc(detail)}") ; ${step.type}\n    Sleep(${ms})`;
+        if (step.type === 'Nhập mã' && /(?:→|->)/.test(detail)) {
+          const parts = detail.split(/\s*(?:→|->)\s*/).filter(Boolean);
+          const lines = parts.map((p, idx) => (
+            idx > 0
+              ? `    Send("{TAB}")\n    Send("${au3Esc(p)}", 1)`
+              : `    Send("${au3Esc(p)}", 1)`
+          ));
+          return `${lines.join('\n')}\n    Sleep(${ms})`;
+        }
+        return `    Send("${au3Esc(detail)}", 1) ; ${step.type}\n    Sleep(${ms})`;
       }
 
       function generateAutoIt() {
         const listStr = state.list1.map(au3Esc).join('" & @CRLF & "');
         const sheetId = extractSheetId(state.config.ggsLink);
         const enabledWfs = state.workflows.filter((w) => w.enabled);
+        const unblockLine = state.safety.blockInput ? '        BlockInput(0)\n' : '';
+        const unblockTop = state.safety.blockInput ? '    BlockInput(0)\n' : '';
 
         const wfCalls = enabledWfs.map((wf) => `    _Run_${wf.id.replace(/[^a-zA-Z0-9_]/g, '_')}() ; ${wf.name}`).join('\n');
         const wfFuncs = enabledWfs.map((wf) => {
@@ -2757,14 +2892,18 @@
     ; Luồng: ${wf.name} | Tài khoản: ${user}
     Run($g_SapPath)
     If WinWaitActive("SAP Logon", "", 15) = 0 Then
-        BlockInput(0)
-        MsgBox(48, "duongkaka auto", "Không mở được SAP Logon!")
+${unblockLine}        MsgBox(48, "duongkaka auto", "Không mở được SAP Logon!")
         Return
     EndIf
     Sleep(${Number(state.config.waitMs) || 2000})
     ${state.safety.maximizeSap ? 'WinSetState("SAP", "", @SW_MAXIMIZE)' : '; Giữ nguyên kích thước cửa sổ'}
-    Send("${au3Esc(user)}{TAB}${au3Esc(pass)}{ENTER}")
-    WinWaitActive("SAP Easy Access", "", 20)
+    Send("${au3Esc(user)}", 1)
+    Send("{TAB}")
+    Send("${au3Esc(pass)}", 1)
+    Send("{ENTER}")
+    If WinWaitActive("SAP Easy Access", "", 20) = 0 Then
+        ConsoleWrite("Canh bao: Khong thay cua so SAP Easy Access trong 20s" & @CRLF)
+    EndIf
     Sleep(${Number(state.config.waitMs) || 2000})
 ${stepsCode}
 EndFunc`;
@@ -2773,8 +2912,7 @@ EndFunc`;
         const popupLines = state.popups.map((p) => {
           if (p.action === 'PAUSE') {
             return `    If WinActive("${au3Esc(p.title)}") Then
-        BlockInput(0)
-        AdlibUnRegister("_HandleSapPopups")
+${unblockLine}        AdlibUnRegister("_HandleSapPopups")
         MsgBox(48, "duongkaka auto", "Gặp hộp thoại: ${au3Esc(p.title)} — Vui lòng xử lý rồi nhấn OK.")
         AdlibRegister("_HandleSapPopups", 500)
     EndIf`;
@@ -2783,15 +2921,19 @@ EndFunc`;
         }).join('\n');
 
         const uploadFn = state.safety.autoUploadGgs ? `
-Func _UploadToGoogleSheets($sExcelPath, $sSheetId, $sSheetTab, $sMode)
+Func _UploadToGoogleSheets($sExcelPath, $sSheetId, $sSheetTab, $sMode, $sJobName = "duongkaka_auto")
     If $g_GasWebAppUrl = "" Then
         ConsoleWrite("Bo qua upload GGS vi chua dien $g_GasWebAppUrl" & @CRLF)
-        Return
+        Return False
+    EndIf
+    If Not FileExists($sExcelPath) Then
+        ConsoleWrite("Khong tim thay file xuat: " & $sExcelPath & @CRLF)
+        Return False
     EndIf
     Local $sPs1 = @ScriptDir & "\\upload_to_ggs.ps1"
     If Not FileExists($sPs1) Then
-        MsgBox(48, "duongkaka auto", "Không tìm thấy file upload_to_ggs.ps1 cùng thư mục!")
-        Return
+${unblockLine}        MsgBox(48, "duongkaka auto", "Không tìm thấy file upload_to_ggs.ps1 cùng thư mục!")
+        Return False
     EndIf
     Local $sCmd = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' & $sPs1 & '"' & _
         ' -FilePath "' & $sExcelPath & '"' & _
@@ -2799,11 +2941,19 @@ Func _UploadToGoogleSheets($sExcelPath, $sSheetId, $sSheetTab, $sMode)
         ' -SheetId "' & $sSheetId & '"' & _
         ' -SheetName "' & $sSheetTab & '"' & _
         ' -Mode "' & $sMode & '"' & _
-        ' -Token "' & $g_GasToken & '"'
-    RunWait($sCmd, @ScriptDir, @SW_HIDE)
+        ' -Token "' & $g_GasToken & '"' & _
+        ' -JobName "' & $sJobName & '"'
+    Local $iExit = RunWait($sCmd, @ScriptDir, @SW_HIDE)
+    If $iExit <> 0 Then
+        ConsoleWrite("Upload GGS that bai (exit=" & $iExit & "): " & $sExcelPath & @CRLF)
+${unblockLine}        MsgBox(48, "duongkaka auto", "Đẩy dữ liệu lên Google Sheets thất bại (mã lỗi " & $iExit & ")!" & @CRLF & $sExcelPath)
+        Return False
+    EndIf
+    Return True
 EndFunc` : `
-Func _UploadToGoogleSheets($sExcelPath, $sSheetId, $sSheetTab, $sMode)
+Func _UploadToGoogleSheets($sExcelPath, $sSheetId, $sSheetTab, $sMode, $sJobName = "duongkaka_auto")
     ; Đã tắt tùy chọn tự đẩy GGS trong tab Tài khoản & Popup
+    Return False
 EndFunc`;
 
         return `; ============================================================================
@@ -2842,22 +2992,41 @@ ${wfCalls || '    MsgBox(48, "duongkaka auto", "Không có luồng nào đang b�
 EndFunc
 
 ${wfFuncs}
+
+Func _WaitForFileReady($sPath, $iTimeoutSec = 120)
+    Local $hTimer = TimerInit()
+    Local $iPrevSize = -1
+    While TimerDiff($hTimer) < ($iTimeoutSec * 1000)
+        If FileExists($sPath) Then
+            Local $iSize = FileGetSize($sPath)
+            If $iSize > 0 And $iSize = $iPrevSize Then Return True
+            $iPrevSize = $iSize
+        EndIf
+        Sleep(500)
+    WEnd
+    ConsoleWrite("Het thoi gian cho file xuat: " & $sPath & @CRLF)
+    Return False
+EndFunc
 ${uploadFn}
 
 Func _HandleSapPopups()
+    If $g_Paused Then Return
 ${popupLines || '    ; Không có quy tắc popup'}
 EndFunc
 
 Func _TogglePause()
     $g_Paused = Not $g_Paused
-    While $g_Paused
-        Sleep(200)
-    WEnd
+    If $g_Paused Then
+        AdlibUnRegister("_HandleSapPopups")
+${unblockLine}        While $g_Paused
+            Sleep(200)
+        WEnd
+        AdlibRegister("_HandleSapPopups", 500)
+    EndIf
 EndFunc
 
 Func _EmergencyStop()
-    ${state.safety.blockInput ? 'BlockInput(0)' : ''}
-    AdlibUnRegister("_HandleSapPopups")
+${unblockTop}    AdlibUnRegister("_HandleSapPopups")
     MsgBox(48, "duongkaka auto", "Đã dừng khẩn cấp bằng phím ESC!")
     Exit
 EndFunc
@@ -2875,6 +3044,7 @@ EndFunc
 var DEFAULT_SHEET_ID = ${JSON.stringify(sheetId)};
 var DEFAULT_SHEET_NAME = ${JSON.stringify(state.config.ggsTab || 'Sheet1')};
 var SHARED_TOKEN = ${JSON.stringify(token)}; // Để trống nếu không kiểm tra token
+var ALLOWED_MODES = { clear_keep_header: true, append_last_row: true, replace_all: true };
 
 function jsonResponse(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj))
@@ -2904,18 +3074,25 @@ function doPost(e) {
     var tabName = payload.sheetName || DEFAULT_SHEET_NAME || "Sheet1";
     var sheet = ss.getSheetByName(tabName) || ss.insertSheet(tabName);
 
-    var mode = payload.mode || ${JSON.stringify(state.config.ggsMode)};
+    var requestedMode = payload.mode || ${JSON.stringify(state.config.ggsMode)};
+    var mode = ALLOWED_MODES[requestedMode] ? requestedMode : "clear_keep_header";
     var rawRows = Array.isArray(payload.rows) ? payload.rows : [];
     if (rawRows.length === 0) {
-      return jsonResponse({ ok: true, rowsWritten: 0, mode: mode, sheetName: tabName });
+      return jsonResponse({
+        ok: true,
+        rowsWritten: 0,
+        mode: mode,
+        sheetName: tabName,
+        jobName: payload.jobName || ""
+      });
     }
 
-    // Chuẩn hóa số cột cho mọi dòng (tránh lỗi setValues lệch số cột)
-    var maxCols = rawRows.reduce(function(m, r) { return Math.max(m, r.length); }, 0);
-    var rows = rawRows.map(function(r) {
-      var copy = r.slice();
-      while (copy.length < maxCols) copy.push("");
-      return copy;
+    // Chuẩn hóa mỗi dòng thành mảng và cùng số cột (tránh lỗi setValues lệch số cột)
+    var normalized = rawRows.map(function(r) { return Array.isArray(r) ? r.slice() : [r]; });
+    var maxCols = normalized.reduce(function(m, r) { return Math.max(m, r.length); }, 0);
+    var rows = normalized.map(function(r) {
+      while (r.length < maxCols) r.push("");
+      return r;
     });
 
     var startRow = 1;
@@ -2938,6 +3115,7 @@ function doPost(e) {
       ok: true,
       mode: mode,
       sheetName: tabName,
+      jobName: payload.jobName || "",
       startRow: startRow,
       rowsWritten: rows.length,
       cols: maxCols,
@@ -2955,7 +3133,8 @@ function doPost(e) {
       function generatePs1() {
         return `# ============================================================================
 # duongkaka auto — Windows PowerShell Uploader (upload_to_ggs.ps1)
-# Đọc file .xlsx (qua Excel COM) hoặc .csv và đẩy thẳng lên Apps Script Web App
+# Đọc file .xlsx (qua Excel COM) hoặc .csv/.tsv và đẩy thẳng lên Apps Script Web App
+# Tương thích Windows PowerShell 5.1 & PowerShell 7+
 # ============================================================================
 param(
   [Parameter(Mandatory=$true)][string]$FilePath,
@@ -2964,24 +3143,55 @@ param(
   [string]$SheetName = "Sheet1",
   [string]$Mode = "clear_keep_header",
   [string]$Token = "",
+  [string]$JobName = "duongkaka_ps1",
   [bool]$SkipHeader = $true
 )
 
 $ErrorActionPreference = "Stop"
+[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
 if (-not (Test-Path -LiteralPath $FilePath)) {
   throw "Không tìm thấy file: $FilePath"
 }
 
-$ext = [System.IO.Path]::GetExtension($FilePath).ToLowerInvariant()
-$rows = @()
+function ConvertFrom-DelimitedLine([string]$Line, [char]$Delim) {
+  $cells = New-Object System.Collections.Generic.List[string]
+  $sb = New-Object System.Text.StringBuilder
+  $inQuotes = $false
+  for ($i = 0; $i -lt $Line.Length; $i++) {
+    $ch = $Line[$i]
+    if ($ch -eq '"') {
+      if ($inQuotes -and ($i + 1) -lt $Line.Length -and $Line[$i + 1] -eq '"') {
+        [void]$sb.Append('"')
+        $i++
+      } else {
+        $inQuotes = -not $inQuotes
+      }
+    } elseif ($ch -eq $Delim -and -not $inQuotes) {
+      $cells.Add($sb.ToString())
+      [void]$sb.Clear()
+    } else {
+      [void]$sb.Append($ch)
+    }
+  }
+  $cells.Add($sb.ToString())
+  return ,$cells.ToArray()
+}
 
-if ($ext -eq ".csv" -or $ext -eq ".tsv") {
-  $delim = if ($ext -eq ".tsv") { "\`t" } else { "," }
-  $lines = Get-Content -LiteralPath $FilePath -Encoding UTF8
-  foreach ($line in $lines) {
-    if ([string]::IsNullOrWhiteSpace($line)) { continue }
-    $rows += ,($line -split $delim)
+$ext = [System.IO.Path]::GetExtension($FilePath).ToLowerInvariant()
+$rows = New-Object System.Collections.Generic.List[object]
+
+if ($ext -eq ".csv" -or $ext -eq ".tsv" -or $ext -eq ".txt") {
+  $rawLines = @(Get-Content -LiteralPath $FilePath -Encoding UTF8 | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+  if ($rawLines.Count -gt 0) {
+    $firstLine = $rawLines[0].TrimStart([char]0xFEFF)
+    [char]$delim = if ($ext -eq ".tsv" -or $firstLine.Contains("\`t")) { "\`t" }
+      elseif (-not $firstLine.Contains(",") -and $firstLine.Contains(";")) { ";" }
+      else { "," }
+    for ($idx = 0; $idx -lt $rawLines.Count; $idx++) {
+      $line = if ($idx -eq 0) { $firstLine } else { $rawLines[$idx] }
+      $rows.Add((ConvertFrom-DelimitedLine -Line $line -Delim $delim))
+    }
   }
 } else {
   $excel = New-Object -ComObject Excel.Application
@@ -2993,16 +3203,21 @@ if ($ext -eq ".csv" -or $ext -eq ".tsv") {
     $ws = $wb.Worksheets.Item(1)
     $used = $ws.UsedRange
     $values = $used.Value2
-    if ($values -is [System.Object[,]]) {
-      $rCount = $values.GetLength(0)
-      $cCount = $values.GetLength(1)
-      for ($r = 1; $r -le $rCount; $r++) {
-        $row = New-Object System.Collections.Generic.List[object]
-        for ($c = 1; $c -le $cCount; $c++) {
-          $v = $values[$r, $c]
-          $row.Add($(if ($null -eq $v) { "" } else { [string]$v }))
+    if ($null -ne $values) {
+      if ($values -is [System.Object[,]]) {
+        $rCount = $values.GetLength(0)
+        $cCount = $values.GetLength(1)
+        for ($r = 1; $r -le $rCount; $r++) {
+          $row = New-Object string[] $cCount
+          for ($c = 1; $c -le $cCount; $c++) {
+            $v = $values[$r, $c]
+            $row[$c - 1] = if ($null -eq $v) { "" } else { [string]$v }
+          }
+          $rows.Add($row)
         }
-        $rows += ,($row.ToArray())
+      } else {
+        # Sheet chỉ có 1 ô duy nhất (Value2 trả scalar thay vì mảng 2 chiều)
+        $rows.Add([string[]]@([string]$values))
       }
     }
   } finally {
@@ -3010,24 +3225,44 @@ if ($ext -eq ".csv" -or $ext -eq ".tsv") {
     $excel.Quit()
     [System.Runtime.InteropServices.Marshal]::ReleaseComObject($excel) | Out-Null
     [GC]::Collect()
+    [GC]::WaitForPendingFinalizers()
   }
 }
 
-if ($SkipHeader -and $Mode -ne "replace_all" -and $rows.Count -gt 0) {
-  $rows = @($rows | Select-Object -Skip 1)
+$finalRows = if ($SkipHeader -and $Mode -ne "replace_all" -and $rows.Count -gt 0) {
+  @($rows | Select-Object -Skip 1)
+} else {
+  @($rows)
 }
 
-$payload = @{
+# Serialize thủ công mảng 2 chiều để đảm bảo đúng cấu trúc JSON trên cả PowerShell 5.1 & 7+
+$rowJsonParts = foreach ($r in $finalRows) {
+  $arr = [string[]]$r
+  $escaped = foreach ($cell in $arr) {
+    ConvertTo-Json -InputObject ([string]$cell) -Compress
+  }
+  "[" + ($escaped -join ",") + "]"
+}
+$rowsJson = "[" + ($rowJsonParts -join ",") + "]"
+
+$metaJson = @{
   sheetId = $SheetId
   sheetName = $SheetName
   mode = $Mode
   token = $Token
-  rows = $rows
-} | ConvertTo-Json -Depth 5 -Compress
+  jobName = $JobName
+} | ConvertTo-Json -Compress
+$payload = $metaJson.TrimEnd("}") + ',"rows":' + $rowsJson + "}"
 
 $utf8 = [System.Text.Encoding]::UTF8.GetBytes($payload)
 $resp = Invoke-RestMethod -Uri $WebAppUrl -Method Post -ContentType "text/plain; charset=utf-8" -Body $utf8
-Write-Host ("Uploaded " + $rows.Count + " rows -> " + ($resp | ConvertTo-Json -Compress))
+
+if ($null -ne $resp -and $resp.PSObject.Properties["ok"] -and -not [bool]$resp.ok) {
+  $errMsg = if ($resp.PSObject.Properties["error"]) { $resp.error } else { ($resp | ConvertTo-Json -Compress) }
+  throw "Google Apps Script trả lỗi: $errMsg"
+}
+
+Write-Host ("Uploaded " + $finalRows.Count + " rows -> " + ($resp | ConvertTo-Json -Compress))
 `;
       }
 
@@ -3077,12 +3312,31 @@ Write-Host ("Uploaded " + $rows.Count + " rows -> " + ($resp | ConvertTo-Json -C
         reader.onload = () => {
           try {
             const parsed = JSON.parse(String(reader.result));
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              throw new Error('Root JSON phải là object');
+            }
             const def = createDefaultState();
+            const isPlainObj = (v) => v && typeof v === 'object' && !Array.isArray(v);
+            const mergedConfig = { ...def.config, ...(isPlainObj(parsed.config) ? parsed.config : {}) };
+            const mergedSafety = { ...def.safety, ...(isPlainObj(parsed.safety) ? parsed.safety : {}) };
+            const mergedJobs = isPlainObj(parsed.jobs) && Object.keys(parsed.jobs).length ? parsed.jobs : def.jobs;
+            const accounts = Array.isArray(parsed.accounts) ? parsed.accounts : def.accounts;
             state = {
               ...def,
-              ...parsed,
-              config: { ...def.config, ...(parsed.config || {}) },
-              safety: { ...def.safety, ...(parsed.safety || {}) }
+              config: {
+                ...mergedConfig,
+                sapPass: mergedConfig.persistPass ? (mergedConfig.sapPass || '') : ''
+              },
+              safety: mergedSafety,
+              list1: Array.isArray(parsed.list1) ? parsed.list1.map((x) => String(x)).filter(Boolean) : def.list1,
+              accounts: accounts.map((a) => ({
+                ...a,
+                pass: mergedConfig.persistPass ? (a.pass || '') : ''
+              })),
+              popups: Array.isArray(parsed.popups) ? parsed.popups : def.popups,
+              jobs: mergedJobs,
+              workflows: Array.isArray(parsed.workflows) ? parsed.workflows : def.workflows,
+              syncTasks: Array.isArray(parsed.syncTasks) ? parsed.syncTasks : def.syncTasks
             };
             currentJobKey = Object.keys(state.jobs)[0] || '';
             saveState(true);
