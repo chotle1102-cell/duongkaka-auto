@@ -1,0 +1,3119 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>duongkaka auto — SAP RPA &amp; Google Sheets</title>
+  <meta name="description" content="Bảng điều khiển cấu hình tự động hóa SAP GUI (AutoIt v3), đồng bộ Google Sheets qua Apps Script và Windows PowerShell uploader.">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%233A6B14'/%3E%3Ccircle cx='9' cy='10' r='3' fill='%23fff'/%3E%3Ccircle cx='23' cy='10' r='3' fill='%23fff'/%3E%3Ccircle cx='16' cy='23' r='3' fill='%23fff'/%3E%3Cpath d='M12 10h8M10.5 12.5L14.5 20.5M21.5 12.5L17.5 20.5' stroke='%23fff' stroke-width='2.2'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #F6F8F3;
+      --surface: #FFFFFF;
+      --surface-soft: #EEF3E8;
+      --surface-hover: #E5ECD9;
+      --border: #D5DFC9;
+      --border-strong: #B4C4A1;
+      --text: #15230F;
+      --text-muted: #4E6144;
+      --text-subtle: #6B7E60;
+      --primary: #3A6B14;
+      --primary-hover: #2E560F;
+      --primary-fg: #FFFFFF;
+      --primary-soft: #E8F3DC;
+      --success: #15803D;
+      --success-bg: #DCFCE7;
+      --success-fg: #14532D;
+      --warning: #B45309;
+      --warning-bg: #FEF3C7;
+      --warning-fg: #78350F;
+      --danger: #B91C1C;
+      --danger-bg: #FEE2E2;
+      --danger-fg: #7F1D1D;
+      --console-bg: #131B11;
+      --console-border: #263522;
+      --console-fg: #DCE6D8;
+      --console-muted: #8FA389;
+      --console-ok: #7EE787;
+      --console-warn: #F2CC60;
+      --console-err: #FF8E8E;
+      --shadow-sm: 0 1px 2px rgba(21, 35, 15, 0.05);
+      --shadow-md: 0 6px 20px rgba(21, 35, 15, 0.08);
+      --radius-sm: 6px;
+      --radius: 10px;
+      --radius-lg: 14px;
+      --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Roboto", "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "Cascadia Mono", "Consolas", "SFMono-Regular", ui-monospace, Menlo, monospace;
+    }
+
+    html[data-theme="dark"] {
+      --bg: #0D140E;
+      --surface: #141E16;
+      --surface-soft: #1B271D;
+      --surface-hover: #233326;
+      --border: #293A2C;
+      --border-strong: #3C5340;
+      --text: #E6EFE3;
+      --text-muted: #9EB399;
+      --text-subtle: #788F73;
+      --primary: #84CC16;
+      --primary-hover: #97E028;
+      --primary-fg: #102006;
+      --primary-soft: #203314;
+      --success: #4ADE80;
+      --success-bg: #122E1C;
+      --success-fg: #86EFAC;
+      --warning: #FBBF24;
+      --warning-bg: #31230C;
+      --warning-fg: #FDE68A;
+      --danger: #F87171;
+      --danger-bg: #351515;
+      --danger-fg: #FECACA;
+      --console-bg: #090E0A;
+      --console-border: #213023;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: 13px;
+      color: var(--text);
+    }
+
+    button { cursor: pointer; }
+    a { color: var(--primary); }
+
+    .mono { font-family: var(--font-mono); font-size: 12.5px; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .muted { color: var(--text-muted); }
+    .subtle { color: var(--text-subtle); }
+    .sr-only {
+      position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+      overflow: hidden; clip: rect(0, 0, 0, 0); border: 0;
+    }
+
+    /* Layout Shell */
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 282px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 18px 14px;
+      gap: 20px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 4px 8px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      background: var(--primary);
+      color: var(--primary-fg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .brand-name {
+      font-weight: 700;
+      font-size: 15.5px;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .nav-tab {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-align: left;
+      transition: background 120ms ease, color 120ms ease, border-color 120ms ease;
+    }
+
+    .nav-tab:hover {
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+
+    .nav-tab.active {
+      background: var(--primary);
+      color: var(--primary-fg);
+    }
+
+    .nav-tab-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .nav-tab-left span {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .nav-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 22px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: var(--surface-soft);
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    .nav-tab.active .nav-badge {
+      background: rgba(255, 255, 255, 0.22);
+      color: var(--primary-fg);
+    }
+
+    html[data-theme="dark"] .nav-tab.active .nav-badge {
+      background: rgba(16, 32, 6, 0.2);
+      color: var(--primary-fg);
+    }
+
+    .sidebar-footer {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .env-card {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .env-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      display: inline-block;
+      background: var(--success);
+      flex-shrink: 0;
+    }
+
+    .dot.warn { background: var(--warning); }
+    .dot.err { background: var(--danger); }
+
+    .sidebar-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    /* Main Content */
+    .main {
+      flex: 1;
+      min-width: 0;
+      padding: 24px 28px 40px;
+      max-width: 1440px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .panel {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .page-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .page-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .page-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.25;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 15.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    h3 {
+      margin: 0;
+      font-size: 13.5px;
+      font-weight: 700;
+    }
+
+    .page-desc {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Notice Banner */
+    .notice {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--primary-soft);
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .notice.warn {
+      background: var(--warning-bg);
+      border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+      color: var(--warning-fg);
+    }
+
+    .notice svg { flex-shrink: 0; margin-top: 2px; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    .card.highlight {
+      border-color: var(--primary);
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .grid-12 {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 16px;
+      align-items: start;
+    }
+
+    .col-7 { grid-column: span 7; }
+    .col-5 { grid-column: span 5; }
+    .col-8 { grid-column: span 8; }
+    .col-4 { grid-column: span 4; }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .span-2 { grid-column: span 2; }
+    .span-3 { grid-column: span 3; }
+
+    .stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .stack-sm { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .divider-top { border-top: 1px solid var(--border); padding-top: 12px; }
+    .divider-bottom { border-bottom: 1px solid var(--border); padding-bottom: 12px; }
+
+    /* Form Controls */
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 0;
+    }
+
+    .field-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      display: block;
+      line-height: 1.4;
+    }
+
+    .field-label-split {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .field-label code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 1px 4px;
+      border-radius: 4px;
+      background: var(--surface-soft);
+      color: var(--text);
+    }
+
+    .input, .select, .textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      outline: none;
+      transition: border-color 120ms ease, box-shadow 120ms ease;
+    }
+
+    .input:focus, .select:focus, .textarea:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent);
+    }
+
+    .textarea { resize: vertical; min-height: 76px; }
+
+    .input-group {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+
+    .input-group .input { flex: 1; min-width: 0; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-weight: 600;
+      white-space: nowrap;
+      transition: background 120ms ease, border-color 120ms ease, color 120ms ease, transform 80ms ease;
+    }
+
+    .btn:hover { background: var(--surface-soft); border-color: var(--border-strong); }
+    .btn:active { transform: translateY(1px); }
+    .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: var(--primary-fg);
+    }
+    .btn-primary:hover { background: var(--primary-hover); border-color: var(--primary-hover); }
+
+    .btn-soft {
+      background: var(--primary-soft);
+      border-color: transparent;
+      color: var(--primary);
+    }
+    .btn-soft:hover { background: var(--surface-hover); }
+
+    .btn-danger {
+      background: var(--danger-bg);
+      border-color: transparent;
+      color: var(--danger-fg);
+    }
+    .btn-danger:hover { filter: brightness(0.95); }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: transparent;
+      color: var(--text-muted);
+      padding: 6px 8px;
+    }
+    .btn-ghost:hover { background: var(--surface-soft); color: var(--text); }
+
+    .btn-sm { padding: 5px 10px; font-size: 12.5px; }
+    .btn-icon { padding: 6px; }
+
+    /* Pills & Badges */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 600;
+      background: var(--surface-soft);
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .pill.primary { background: var(--primary-soft); color: var(--primary); }
+    .pill.success { background: var(--success-bg); color: var(--success-fg); }
+    .pill.warning { background: var(--warning-bg); color: var(--warning-fg); }
+    .pill.danger { background: var(--danger-bg); color: var(--danger-fg); }
+
+    .index-chip {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: var(--radius-sm);
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    /* Toggle Switch */
+    .switch {
+      position: relative;
+      display: inline-flex;
+      width: 42px;
+      height: 23px;
+      border-radius: 999px;
+      border: 0;
+      background: var(--border-strong);
+      padding: 2px;
+      transition: background 140ms ease;
+      flex-shrink: 0;
+    }
+
+    .switch::after {
+      content: "";
+      width: 19px;
+      height: 19px;
+      border-radius: 999px;
+      background: #FFFFFF;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.2);
+      transform: translateX(0);
+      transition: transform 140ms ease;
+    }
+
+    .switch[aria-checked="true"] {
+      background: var(--primary);
+    }
+
+    .switch[aria-checked="true"]::after {
+      transform: translateX(19px);
+    }
+
+    /* Meta Grid inside Workflow Cards */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+
+    .sync-meta-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.75fr);
+      gap: 12px;
+    }
+
+    .meta-cell {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .meta-label {
+      font-size: 11.5px;
+      color: var(--text-subtle);
+      font-weight: 600;
+    }
+
+    .meta-value {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .wf-disabled {
+      opacity: 0.65;
+    }
+
+    /* Console Log */
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--surface-soft);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--primary);
+      transition: width 220ms ease;
+    }
+
+    .console {
+      background: var(--console-bg);
+      border: 1px solid var(--console-border);
+      border-radius: var(--radius);
+      padding: 12px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      color: var(--console-fg);
+      min-height: 300px;
+      max-height: 440px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .log-line { word-break: break-word; }
+    .log-muted { color: var(--console-muted); }
+    .log-ok { color: var(--console-ok); }
+    .log-warn { color: var(--console-warn); }
+    .log-err { color: var(--console-err); }
+
+    /* List Items / Steps */
+    .job-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      width: 100%;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+      text-align: left;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+
+    .job-item:hover { background: var(--surface-soft); }
+    .job-item.active {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .step-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg);
+    }
+
+    .step-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .step-detail {
+      font-size: 13px;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .add-step-bar {
+      display: grid;
+      grid-template-columns: 145px 1fr 100px auto;
+      gap: 8px;
+      padding: 10px;
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      align-items: center;
+    }
+
+    /* Tags */
+    .tag-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .tag button {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      line-height: 1;
+      padding: 0 2px;
+    }
+
+    .tag button:hover { color: var(--danger); }
+
+    /* Subtabs & Code Blocks */
+    .subtabs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      padding: 4px;
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+
+    .subtab {
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 12.5px;
+    }
+
+    .subtab.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .code-box {
+      margin: 0;
+      background: var(--console-bg);
+      color: var(--console-fg);
+      border: 1px solid var(--console-border);
+      border-radius: var(--radius);
+      padding: 14px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      line-height: 1.55;
+      overflow-x: auto;
+      max-height: 490px;
+      overflow-y: auto;
+      white-space: pre;
+      tab-size: 4;
+    }
+
+    .guide-step {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 12px;
+      border-radius: var(--radius);
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+    }
+
+    /* Drop zone */
+    .dropzone {
+      border: 1.5px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 14px;
+      background: var(--bg);
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      transition: border-color 120ms ease, background 120ms ease;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 18, 8, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 60;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 520px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-md);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+
+    /* Toast */
+    .toast-host {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 80;
+      max-width: min(380px, calc(100vw - 36px));
+    }
+
+    .toast {
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      background: var(--console-bg);
+      color: var(--console-fg);
+      border: 1px solid var(--console-border);
+      box-shadow: var(--shadow-md);
+      font-size: 13px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .toast.ok { border-color: var(--success); }
+    .toast.warn { border-color: var(--warning); }
+    .toast.err { border-color: var(--danger); }
+
+    /* Responsive */
+    @media (max-width: 1080px) {
+      .col-7, .col-5, .col-8, .col-4 { grid-column: span 12; }
+    }
+
+    @media (max-width: 860px) {
+      .app-shell { flex-direction: column; }
+      .sidebar {
+        width: 100%;
+        height: auto;
+        position: static;
+        padding: 12px 14px;
+        gap: 12px;
+        border-right: 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .nav-list {
+        flex-direction: row;
+        overflow-x: auto;
+        padding-bottom: 2px;
+      }
+      .nav-tab { width: auto; flex-shrink: 0; padding: 8px 11px; }
+      .sidebar-footer { display: none; }
+      .main { padding: 16px 14px 36px; }
+      .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .span-3 { grid-column: span 2; }
+      .add-step-bar { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 560px) {
+      .grid-3, .grid-2, .meta-grid, .sync-meta-grid { grid-template-columns: 1fr; }
+      .span-2, .span-3 { grid-column: span 1; }
+      .add-step-bar { grid-template-columns: 1fr; }
+      .step-row { flex-direction: column; align-items: stretch; }
+      .step-detail { white-space: normal; }
+    }
+
+    .mobile-theme-btn { display: none; }
+    @media (max-width: 860px) {
+      .mobile-theme-btn { display: inline-flex; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="stack">
+        <div class="row-between">
+          <div class="brand">
+            <div class="brand-icon" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="6" cy="6" r="2.5"></circle>
+                <circle cx="18" cy="6" r="2.5"></circle>
+                <circle cx="12" cy="18" r="2.5"></circle>
+                <path d="M8.5 6h7M7.5 8l3.5 7.5M16.5 8L13 15.5"></path>
+              </svg>
+            </div>
+            <div>
+              <div class="brand-name">duongkaka auto</div>
+              <div class="brand-sub">SAP RPA · GGS v2.0</div>
+            </div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-icon mobile-theme-btn" id="btn-theme-mobile" aria-label="Đổi giao diện sáng/tối">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          </button>
+        </div>
+
+        <nav class="nav-list" aria-label="Điều hướng chính">
+          <button type="button" class="nav-tab active" data-tab="workflows">
+            <span class="nav-tab-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><polygon points="10 8 16 12 10 16 10 8"></polygon></svg>
+              <span>Bảng chạy luồng</span>
+            </span>
+            <span class="nav-badge" id="badge-nav-wf">0</span>
+          </button>
+
+          <button type="button" class="nav-tab" data-tab="jobs">
+            <span class="nav-tab-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h10"></path></svg>
+              <span>Job &amp; Bước thao tác</span>
+            </span>
+            <span class="nav-badge" id="badge-nav-jobs">0</span>
+          </button>
+
+          <button type="button" class="nav-tab" data-tab="sync">
+            <span class="nav-tab-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M3 9h18M9 21V9"></path></svg>
+              <span>Đồng bộ GGS</span>
+            </span>
+            <span class="nav-badge" id="badge-nav-sync">0</span>
+          </button>
+
+          <button type="button" class="nav-tab" data-tab="accounts">
+            <span class="nav-tab-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+              <span>Tài khoản &amp; Popup</span>
+            </span>
+          </button>
+
+          <button type="button" class="nav-tab" data-tab="code">
+            <span class="nav-tab-left">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"></polyline><polyline points="8 6 2 12 8 18"></polyline></svg>
+              <span>Xuất mã tự động</span>
+            </span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="env-card">
+          <div class="env-row">
+            <span class="muted" style="font-weight:600">Trạng thái GGS</span>
+            <span class="row" style="gap:5px;font-weight:600" id="side-ggs-status">
+              <span class="dot warn"></span><span>Chưa gắn link</span>
+            </span>
+          </div>
+          <div class="env-row divider-top" style="padding-top:8px">
+            <span class="mono truncate" id="side-sap-path" title="saplogon.exe">saplogon.exe</span>
+          </div>
+          <div class="env-row">
+            <span class="mono subtle truncate" id="side-save-state">Tự lưu: Local</span>
+          </div>
+        </div>
+        <div class="sidebar-actions">
+          <button type="button" class="btn btn-sm" style="flex:1" id="btn-export-cfg" title="Xuất toàn bộ cấu hình ra file JSON">Xuất JSON</button>
+          <button type="button" class="btn btn-sm" style="flex:1" id="btn-import-cfg" title="Nhập cấu hình từ file JSON">Nhập JSON</button>
+          <button type="button" class="btn btn-sm btn-icon" id="btn-theme-toggle" title="Đổi giao diện sáng / tối" aria-label="Đổi giao diện sáng/tối">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path></svg>
+          </button>
+        </div>
+        <input type="file" id="import-cfg-file" accept=".json,application/json" hidden>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="main">
+      <!-- ==================== TAB 1: WORKFLOWS ==================== -->
+      <section class="panel" id="panel-workflows">
+        <header class="page-header">
+          <div class="page-title-group">
+            <div class="page-title-row">
+              <h1>Bảng chạy luồng tự động</h1>
+              <span class="pill primary" id="global-run-pill">Chờ lệnh</span>
+            </div>
+            <p class="page-desc" id="wf-summary-desc">Đang nạp cấu hình...</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn" id="btn-open-add-wf">+ Thêm luồng</button>
+            <button type="button" class="btn btn-danger" id="btn-stop-all">Dừng khẩn cấp</button>
+            <button type="button" class="btn btn-primary" id="btn-run-all">Chạy luồng đang bật</button>
+          </div>
+        </header>
+
+        <div class="notice">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="16" x2="12" y2="12"></line><line x1="12" y1="8" x2="12.01" y2="8"></line></svg>
+          <div>
+            <strong>Lưu ý vận hành:</strong> Trình duyệt dùng để cấu hình, kiểm tra luồng mô phỏng và đẩy file <code>.csv</code> lên Google Sheets. Để tự động mở <code>saplogon.exe</code> trên Windows, anh sang tab <strong>Xuất mã tự động</strong> tải trọn bộ <code>.au3</code> + <code>Code.gs</code> + <code>upload_to_ggs.ps1</code>.
+          </div>
+        </div>
+
+        <!-- Quick Config Card -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title-row">
+              <h2>Cấu hình nhanh &amp; Link Google Sheets (GGS)</h2>
+              <span class="pill success" id="quick-save-pill">Tự lưu local</span>
+            </div>
+            <div class="row">
+              <a class="btn btn-sm" id="btn-open-ggs" href="#" target="_blank" rel="noopener" hidden>Mở Google Sheet</a>
+              <button type="button" class="btn btn-soft btn-sm" id="btn-save-quick">Lưu ngay</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-run-quick">Chạy thử Job đang chọn</button>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <label class="field span-2">
+              <span class="field-label field-label-split">
+                <span>Link hoặc ID Google Sheets (dán link vào đây — tự tách ID)</span>
+                <span class="mono subtle" id="extracted-sheet-id-badge">Chưa có ID</span>
+              </span>
+              <input class="input mono" id="cfg-ggs-link" type="text" placeholder="https://docs.google.com/spreadsheets/d/YOUR_SHEET_ID/edit">
+            </label>
+
+            <label class="field">
+              <span class="field-label">Tên Sheet đích (Tab)</span>
+              <input class="input mono" id="cfg-ggs-tab" type="text" placeholder="Sheet1">
+            </label>
+
+            <label class="field span-2">
+              <span class="field-label">Link Web App Apps Script (<code>/exec</code> — dùng để ghi tự động &amp; test trực tiếp)</span>
+              <input class="input mono" id="cfg-gas-url" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+            </label>
+
+            <label class="field">
+              <span class="field-label">Chế độ ghi GGS</span>
+              <select class="select" id="cfg-ggs-mode">
+                <option value="clear_keep_header">Xóa cũ, giữ dòng 1 tiêu đề</option>
+                <option value="append_last_row">Ghi nối tiếp dòng cuối có giá trị</option>
+                <option value="replace_all">Ghi đè toàn bộ (cả tiêu đề)</option>
+              </select>
+            </label>
+
+            <label class="field">
+              <span class="field-label">User SAP mặc định</span>
+              <input class="input mono" id="cfg-sap-user" type="text" placeholder="vd: zwmstk">
+            </label>
+
+            <label class="field">
+              <span class="field-label">Mật khẩu SAP (không tự lưu trừ khi bật ở tab Tài khoản)</span>
+              <input class="input mono" id="cfg-sap-pass" type="password" placeholder="Nhập khi cần sinh mã .au3">
+            </label>
+
+            <label class="field">
+              <span class="field-label">Time chờ mặc định (ms)</span>
+              <input class="input mono tabular" id="cfg-wait-ms" type="number" min="200" step="250" value="2000">
+            </label>
+
+            <label class="field span-2">
+              <span class="field-label">Đường dẫn <code>saplogon.exe</code></span>
+              <input class="input mono" id="cfg-sap-path" type="text" placeholder="C:\Program Files (x86)\SAP\FrontEnd\SAPgui\saplogon.exe">
+            </label>
+
+            <label class="field">
+              <span class="field-label">Mã bảo mật Token GGS (tùy chọn)</span>
+              <input class="input mono" id="cfg-gas-token" type="password" placeholder="Để trống nếu không dùng">
+            </label>
+          </div>
+        </div>
+
+        <!-- Workflow Queue + Console -->
+        <div class="grid-12">
+          <div class="col-7 stack" id="workflow-list"></div>
+
+          <div class="col-5">
+            <div class="card" style="position:sticky;top:18px">
+              <div class="card-header divider-bottom">
+                <h2>Nhật ký chạy &amp; Kiểm tra bước</h2>
+                <div class="row" style="gap:5px">
+                  <button type="button" class="btn btn-soft btn-sm" id="btn-pause-resume">Tạm dừng</button>
+                  <button type="button" class="btn btn-sm" id="btn-next-step">Bước tiếp</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-export-log">Tải log</button>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-log">Xóa</button>
+                </div>
+              </div>
+
+              <div class="stack-sm">
+                <div class="row-between">
+                  <span class="muted" id="run-step-label" style="font-size:12.5px;font-weight:600">Sẵn sàng thực thi</span>
+                  <span class="mono tabular" id="run-step-pct" style="color:var(--primary);font-weight:700">0%</span>
+                </div>
+                <div class="progress-track">
+                  <div class="progress-fill" id="run-progress-bar"></div>
+                </div>
+              </div>
+
+              <div class="console" id="execution-log" role="log" aria-live="polite"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: JOBS & STEPS ==================== -->
+      <section class="panel" id="panel-jobs" hidden>
+        <header class="page-header">
+          <div class="page-title-group">
+            <div class="page-title-row">
+              <h1>Job &amp; Bước thao tác</h1>
+              <span class="pill primary" id="jobs-count-pill">0 Job</span>
+            </div>
+            <p class="page-desc">Tùy chỉnh trình tự thao tác SAP GUI. Mọi thay đổi tự lưu và đồng bộ sang mã AutoIt (.au3).</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn" id="btn-add-job">+ Tạo Job mới</button>
+          </div>
+        </header>
+
+        <div class="grid-12">
+          <div class="col-4 stack">
+            <div class="card">
+              <div class="row-between">
+                <h2>Danh sách Job</h2>
+              </div>
+              <div class="stack-sm" id="job-selector-list"></div>
+            </div>
+
+            <div class="card">
+              <div class="row-between">
+                <h2>Danh sách dán nhanh (List 1)</h2>
+                <span class="pill primary tabular" id="list1-count-pill">0 mã</span>
+              </div>
+              <div class="tag-list" id="list1-tags"></div>
+              <div class="input-group">
+                <input class="input mono" id="new-list1-input" type="text" placeholder="Thêm 1 hoặc nhiều mã (vd: VT*, LK*)">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-add-list1">Thêm</button>
+              </div>
+              <div class="row-between">
+                <span class="subtle" style="font-size:12px">Hỗ trợ dán nhiều dòng / dấu phẩy.</span>
+                <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-list1">Copy List 1</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-8">
+            <div class="card">
+              <div class="card-header divider-bottom">
+                <div class="stack-sm" style="gap:2px">
+                  <h2 id="active-job-title">Job</h2>
+                  <span class="muted" id="active-job-sub" style="font-size:12.5px"></span>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn btn-sm btn-soft" id="btn-edit-job-meta">Sửa thông tin</button>
+                  <button type="button" class="btn btn-sm btn-danger" id="btn-delete-job">Xóa Job</button>
+                </div>
+              </div>
+
+              <div class="add-step-bar">
+                <select class="select" id="new-step-type" aria-label="Loại thao tác">
+                  <option value="T-Code">T-Code</option>
+                  <option value="Nhập mã">Nhập mã</option>
+                  <option value="Phím">Phím</option>
+                  <option value="Click / Tọa độ">Click / Tọa độ</option>
+                  <option value="Dán List">Dán List</option>
+                  <option value="Chờ màn hình">Chờ màn hình</option>
+                  <option value="Xuất Excel">Xuất Excel</option>
+                  <option value="Đồng bộ GGS">Đồng bộ GGS</option>
+                </select>
+                <input class="input" id="new-step-detail" type="text" placeholder="Chi tiết (vd: F8, Ctrl+Shift+F7, 540, 320, ZMB52...)">
+                <input class="input mono tabular" id="new-step-delay" type="number" min="0" step="250" value="2000" aria-label="Độ trễ ms" title="Độ trễ sau bước (ms)">
+                <button type="button" class="btn btn-primary btn-sm" id="btn-add-step">+ Thêm bước</button>
+              </div>
+
+              <div class="stack-sm" id="job-steps-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: GOOGLE SHEETS SYNC ==================== -->
+      <section class="panel" id="panel-sync" hidden>
+        <header class="page-header">
+          <div class="page-title-group">
+            <div class="page-title-row">
+              <h1>Đồng bộ Google Sheets</h1>
+              <span class="pill success" id="sync-count-pill">0 tác vụ bật</span>
+            </div>
+            <p class="page-desc">Quản lý tác vụ đẩy Excel lên Google Sheets, kiểm tra kết nối Web App và nạp nhanh file CSV trực tiếp từ trình duyệt.</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn" id="btn-test-ggs-get">Test kết nối (GET)</button>
+            <button type="button" class="btn btn-primary" id="btn-test-ggs-post">Gửi dòng test (POST)</button>
+          </div>
+        </header>
+
+        <div class="grid-12">
+          <div class="col-8 stack">
+            <div class="stack" id="sync-tasks-container"></div>
+
+            <!-- Browser CSV Direct Upload -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title-row">
+                  <h2>Đẩy nhanh file CSV / TSV lên GGS (chạy ngay trên trình duyệt)</h2>
+                  <span class="pill primary">Không cần cài đặt</span>
+                </div>
+              </div>
+              <p class="page-desc">Dùng khi anh đã xuất file CSV từ SAP và muốn nạp thẳng lên Google Sheets qua Link Web App Apps Script (<code>/exec</code>) đã khai báo.</p>
+              <div class="dropzone" id="csv-dropzone">
+                <span style="font-weight:600">Kéo thả file <code>.csv</code> / <code>.tsv</code> vào đây hoặc chọn file</span>
+                <span class="subtle" style="font-size:12px" id="csv-file-status">Chưa chọn file</span>
+                <div class="row" style="margin-top:4px">
+                  <label class="btn btn-sm">
+                    Chọn file CSV/TSV
+                    <input type="file" id="csv-file-input" accept=".csv,.tsv,.txt" hidden>
+                  </label>
+                  <label class="row" style="gap:5px;font-size:12.5px">
+                    <input type="checkbox" id="csv-skip-header" checked>
+                    <span>Bỏ dòng tiêu đề đầu tiên</span>
+                  </label>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-upload-csv" disabled>Đẩy lên Google Sheets</button>
+                </div>
+              </div>
+              <div class="mono muted" id="ggs-test-result" style="font-size:12px"></div>
+            </div>
+          </div>
+
+          <div class="col-4">
+            <div class="card" style="position:sticky;top:18px">
+              <h2>Thêm tác vụ đồng bộ</h2>
+              <div class="stack-sm">
+                <label class="field">
+                  <span class="field-label">Tên tác vụ</span>
+                  <input class="input" id="sync-name" type="text" placeholder="vd: bao_cao_ngay">
+                </label>
+                <label class="field">
+                  <span class="field-label">Đường dẫn file Excel nguồn</span>
+                  <input class="input mono" id="sync-path" type="text" placeholder="D:\SAP\REPORT.xlsx">
+                </label>
+                <label class="field">
+                  <span class="field-label">Tên tab Sheet đích</span>
+                  <input class="input mono" id="sync-tab-name" type="text" placeholder="Sheet1">
+                </label>
+                <label class="field">
+                  <span class="field-label">Link / ID GGS riêng (để trống = dùng link chung)</span>
+                  <input class="input mono" id="sync-sheet-id" type="text" placeholder="Tùy chọn...">
+                </label>
+                <label class="field">
+                  <span class="field-label">Chế độ ghi dữ liệu</span>
+                  <select class="select" id="sync-mode">
+                    <option value="clear_keep_header">Xóa cũ, giữ dòng 1 tiêu đề</option>
+                    <option value="append_last_row">Ghi nối tiếp dòng cuối có giá trị</option>
+                    <option value="replace_all">Ghi đè toàn bộ (cả tiêu đề)</option>
+                  </select>
+                </label>
+                <button type="button" class="btn btn-primary" id="btn-add-sync">+ Thêm tác vụ</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: ACCOUNTS & POPUPS ==================== -->
+      <section class="panel" id="panel-accounts" hidden>
+        <header class="page-header">
+          <div class="page-title-group">
+            <div class="page-title-row">
+              <h1>Tài khoản &amp; Quy tắc Popup</h1>
+              <span class="pill warning" id="accounts-count-pill">0 tài khoản</span>
+            </div>
+            <p class="page-desc">Quản lý thông tin đăng nhập SAP và cách bot tự xử lý các hộp thoại hệ thống khi chạy.</p>
+          </div>
+        </header>
+
+        <div class="grid-12">
+          <div class="col-7 stack">
+            <div class="card">
+              <div class="card-header">
+                <h2>Tài khoản đăng nhập SAP</h2>
+                <button type="button" class="btn btn-sm btn-soft" id="btn-add-account">+ Thêm tài khoản</button>
+              </div>
+
+              <div class="notice warn">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+                <div class="row-between" style="flex:1">
+                  <span>Mặc định <strong>không lưu mật khẩu</strong> vào trình duyệt để bảo mật.</span>
+                  <label class="row" style="gap:6px;font-weight:600;cursor:pointer">
+                    <input type="checkbox" id="opt-persist-pass">
+                    <span>Lưu mật khẩu trên máy này</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="stack-sm" id="accounts-list"></div>
+
+              <div class="grid-3 divider-top">
+                <label class="field span-2">
+                  <span class="field-label">Đường dẫn <code>saplogon.exe</code></span>
+                  <input class="input mono" id="acc-sap-path" type="text">
+                </label>
+                <label class="field">
+                  <span class="field-label">Timeout xuất file (giây)</span>
+                  <input class="input mono tabular" id="acc-export-timeout" type="number" min="10" max="600" value="120">
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-5 stack">
+            <div class="card">
+              <div class="card-header">
+                <h2>Quy tắc xử lý Popup SAP</h2>
+                <span class="pill primary" id="popups-count-pill">0 quy tắc</span>
+              </div>
+              <div class="stack-sm" id="popup-rules-list"></div>
+
+              <div class="grid-2 divider-top" style="align-items:end">
+                <label class="field">
+                  <span class="field-label">Tiêu đề cửa sổ Popup</span>
+                  <input class="input" id="new-popup-title" type="text" placeholder="vd: Confirm Save As">
+                </label>
+                <label class="field">
+                  <span class="field-label">Hành động</span>
+                  <select class="select" id="new-popup-action">
+                    <option value="!y">Alt+Y (Đồng ý / Yes)</option>
+                    <option value="!a">Alt+A (Cho phép / Allow)</option>
+                    <option value="{ENTER}">Enter (Xác nhận)</option>
+                    <option value="{ESC}">Esc (Đóng)</option>
+                    <option value="PAUSE">Tạm dừng báo người dùng</option>
+                  </select>
+                </label>
+                <button type="button" class="btn btn-primary btn-sm span-2" id="btn-add-popup">+ Thêm quy tắc Popup</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <h2>Tùy chọn an toàn khi chạy AutoIt</h2>
+              <div class="stack-sm" id="safety-toggles-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 5: CODE EXPORT ==================== -->
+      <section class="panel" id="panel-code" hidden>
+        <header class="page-header">
+          <div class="page-title-group">
+            <div class="page-title-row">
+              <h1>Xuất mã tự động (dùng thật trên Windows &amp; GGS)</h1>
+              <span class="pill success">Tự động sinh từ cấu hình</span>
+            </div>
+            <p class="page-desc">Tải 3 file bên dưới để chạy trọn vòng: SAP GUI → Xuất Excel → Đẩy dữ liệu tự động lên Google Sheets.</p>
+          </div>
+          <div class="header-actions">
+            <button type="button" class="btn" id="btn-regen-code">Tạo lại mã</button>
+            <button type="button" class="btn" id="btn-copy-code">Sao chép</button>
+            <button type="button" class="btn btn-primary" id="btn-download-code">Tải file hiện tại</button>
+          </div>
+        </header>
+
+        <div class="grid-3">
+          <div class="guide-step">
+            <span class="index-chip">01</span>
+            <div>
+              <h3>Cài Google Apps Script</h3>
+              <p class="muted" style="margin:2px 0 0;font-size:12.5px">Mở Google Sheet đích → <strong>Tiện ích mở rộng → Apps Script</strong> → dán <code>Code.gs</code> → Deploy dạng <strong>Web app</strong> (Anyone).</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="index-chip">02</span>
+            <div>
+              <h3>Dán link GGS &amp; <code>/exec</code></h3>
+              <p class="muted" style="margin:2px 0 0;font-size:12.5px">Quay lại tab <strong>Bảng chạy luồng</strong>, dán link Google Sheet và link <code>/exec</code> → bấm Test kết nối ở tab Đồng bộ.</p>
+            </div>
+          </div>
+          <div class="guide-step">
+            <span class="index-chip">03</span>
+            <div>
+              <h3>Đặt cùng thư mục &amp; chạy</h3>
+              <p class="muted" style="margin:2px 0 0;font-size:12.5px">Tải <code>duongkaka_auto.au3</code> và <code>upload_to_ggs.ps1</code> vào chung 1 thư mục. Nhấn <strong>F5</strong> chạy thử hoặc <strong>Ctrl+F7</strong> xuất <code>.exe</code>.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row-between">
+            <div class="subtabs" role="tablist">
+              <button type="button" class="subtab active" data-code-tab="au3">duongkaka_auto.au3</button>
+              <button type="button" class="subtab" data-code-tab="gas">Code.gs (Apps Script)</button>
+              <button type="button" class="subtab" data-code-tab="ps1">upload_to_ggs.ps1</button>
+            </div>
+            <span class="mono muted" id="code-meta-label">AutoIt v3 · Hotkey: Pause / Esc để dừng</span>
+          </div>
+          <pre class="code-box" id="code-preview"></pre>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="row-between divider-bottom">
+        <h2 id="modal-title">Chỉnh sửa</h2>
+        <button type="button" class="btn btn-ghost btn-icon" id="modal-close" aria-label="Đóng">✕</button>
+      </div>
+      <div class="stack" id="modal-body"></div>
+      <div class="row" style="justify-content:flex-end;padding-top:6px">
+        <button type="button" class="btn" id="modal-cancel">Hủy</button>
+        <button type="button" class="btn btn-primary" id="modal-confirm">Lưu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Host -->
+  <div class="toast-host" id="toast-host" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'duongkaka_auto_v2';
+      const THEME_KEY = 'duongkaka_auto_theme';
+
+      // ---------- Utilities ----------
+      const $ = (sel, root = document) => root.querySelector(sel);
+      const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+
+      function esc(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function uid(prefix = 'id') {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      }
+
+      function extractSheetId(val) {
+        const s = String(val || '').trim();
+        if (!s) return '';
+        if (s.includes('/spreadsheets/d/e/')) return ''; // Published view-only link
+        const m = s.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)/);
+        if (m) return m[1];
+        if (/^[a-zA-Z0-9_-]{18,}$/.test(s)) return s;
+        return '';
+      }
+
+      function modeLabel(mode) {
+        if (mode === 'append_last_row') return 'Ghi nối tiếp dòng cuối';
+        if (mode === 'replace_all') return 'Ghi đè toàn bộ';
+        return 'Xóa cũ, giữ tiêu đề';
+      }
+
+      function au3Esc(str) {
+        return String(str ?? '').replace(/"/g, '""').replace(/\r?\n/g, '" & @CRLF & "');
+      }
+
+      function showToast(msg, tone = 'ok') {
+        const host = $('#toast-host');
+        const el = document.createElement('div');
+        el.className = `toast ${tone}`;
+        el.textContent = msg;
+        host.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 200ms ease';
+          setTimeout(() => el.remove(), 220);
+        }, 2800);
+      }
+
+      async function copyText(text, label = 'Đã sao chép!') {
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          showToast(label, 'ok');
+        } catch {
+          showToast('Không thể sao chép tự động — hãy chọn và nhấn Ctrl+C.', 'warn');
+        }
+      }
+
+      function downloadFile(filename, content, mime = 'text/plain;charset=utf-8') {
+        const blob = new Blob([content], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 500);
+        showToast(`Đã tải xuống ${filename}`, 'ok');
+      }
+
+      // ---------- Default State (NO hardcoded sheet IDs or passwords) ----------
+      function createDefaultState() {
+        return {
+          config: {
+            sapPath: 'C:\\Program Files (x86)\\SAP\\FrontEnd\\SAPgui\\saplogon.exe',
+            sapUser: 'zwmstk',
+            sapPass: '',
+            ggsLink: '',
+            ggsTab: 'Sheet1',
+            gasUrl: '',
+            gasToken: '',
+            ggsMode: 'clear_keep_header',
+            waitMs: 2000,
+            exportTimeoutSec: 120,
+            persistPass: false
+          },
+          safety: {
+            blockInput: false,
+            maximizeSap: true,
+            deleteOldFile: true,
+            autoUploadGgs: true
+          },
+          list1: ['Ch*', 'Da*', 'PL*', 'TM*'],
+          accounts: [
+            { id: 'acc_sap', name: 'SAP chuẩn', user: 'sap', pass: '', system: 'PRD' },
+            { id: 'acc_zwms', name: 'TK ZWMS', user: 'zwmstk', pass: '', system: 'TBS System' },
+            { id: 'acc_tin', name: 'SAP_TIN', user: 'sap', pass: '', system: 'TIN' }
+          ],
+          popups: [
+            { id: 'pop_1', title: 'Confirm Save As', action: '!y' },
+            { id: 'pop_2', title: 'SAP GUI Security', action: '!a' },
+            { id: 'pop_3', title: 'License Information for Multiple Logon', action: 'PAUSE' }
+          ],
+          jobs: {
+            zwms: {
+              title: 'Tồn kho ZWMS',
+              sub: 'Vùng đệm 1 (TBS System) · Xuất TEST.xlsx',
+              exportPath: 'D:\\SAP\\TEST.xlsx',
+              steps: [
+                { type: 'T-Code', detail: 'ZWMS', delay: 2000 },
+                { type: 'Nhập mã', detail: 'C02 → 1300 → *', delay: 2000 },
+                { type: 'Dán List', detail: 'Dán List 1', delay: 2000 },
+                { type: 'Phím', detail: 'F8', delay: 2000 },
+                { type: 'Chờ màn hình', detail: 'Chờ kết quả ZWMS tải xong', delay: 15000 },
+                { type: 'Xuất Excel', detail: 'D:\\SAP\\TEST.xlsx', delay: 2000 },
+                { type: 'Đồng bộ GGS', detail: 'tonkho', delay: 1000 }
+              ]
+            },
+            mb52: {
+              title: 'MB52',
+              sub: 'SAP chuẩn · Xuất VIP.xlsx',
+              exportPath: 'D:\\SAP\\VIP.xlsx',
+              steps: [
+                { type: 'T-Code', detail: 'MB52', delay: 2000 },
+                { type: 'Nhập mã', detail: '1300 → z001 → 1001', delay: 2000 },
+                { type: 'Phím', detail: 'F8', delay: 2000 },
+                { type: 'Chờ màn hình', detail: 'Chờ bảng MB52 tải xong', delay: 15000 },
+                { type: 'Xuất Excel', detail: 'D:\\SAP\\VIP.xlsx', delay: 2000 },
+                { type: 'Đồng bộ GGS', detail: 'MB52', delay: 1000 }
+              ]
+            },
+            zmb52_dk: {
+              title: 'ZMB52 (Layout dươngkaka)',
+              sub: 'Chọn layout /dươngkaka · Xuất ra Desktop',
+              exportPath: '%DESKTOP%\\ZMB52_duongkaka.xlsx',
+              steps: [
+                { type: 'T-Code', detail: 'ZMB52', delay: 2000 },
+                { type: 'Phím', detail: 'Ctrl+F9', delay: 1000 },
+                { type: 'Nhập mã', detail: '/dươngkaka', delay: 1500 },
+                { type: 'Phím', detail: 'F8', delay: 2000 },
+                { type: 'Chờ màn hình', detail: 'Chờ kết quả ZMB52 tải xong', delay: 15000 },
+                { type: 'Xuất Excel', detail: '%DESKTOP%\\ZMB52_duongkaka.xlsx', delay: 2000 }
+              ]
+            }
+          },
+          workflows: [
+            {
+              id: 'wf_1',
+              name: 'ZWMS',
+              enabled: true,
+              accountId: 'acc_zwms',
+              jobKey: 'zwms',
+              meta1Label: 'Vùng đệm',
+              meta1Val: 'Vùng đệm 1 (TBS)',
+              afterAction: 'Mở phiên mới'
+            },
+            {
+              id: 'wf_2',
+              name: 'SAP chuẩn + MB52',
+              enabled: true,
+              accountId: 'acc_sap',
+              jobKey: 'mb52',
+              meta1Label: 'Plant / Kho',
+              meta1Val: '1300 / z001 / 1001',
+              afterAction: 'Chuyển luồng tiếp'
+            },
+            {
+              id: 'wf_3',
+              name: 'ZMB52 — dươngkaka',
+              enabled: true,
+              accountId: 'acc_sap',
+              jobKey: 'zmb52_dk',
+              meta1Label: 'Layout SAP',
+              meta1Val: '/dươngkaka',
+              afterAction: 'Hoàn tất & báo'
+            }
+          ],
+          syncTasks: [
+            {
+              id: 'sync_1',
+              name: 'tonkho',
+              enabled: true,
+              excelPath: 'D:\\SAP\\TEST.xlsx',
+              sheetId: '',
+              sheetTab: 'tonkho',
+              mode: 'clear_keep_header'
+            },
+            {
+              id: 'sync_2',
+              name: 'MB52',
+              enabled: true,
+              excelPath: 'D:\\SAP\\VIP.xlsx',
+              sheetId: '',
+              sheetTab: 'MB52',
+              mode: 'append_last_row'
+            }
+          ]
+        };
+      }
+
+      function loadState() {
+        const def = createDefaultState();
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return def;
+          const saved = JSON.parse(raw);
+          return {
+            ...def,
+            ...saved,
+            config: { ...def.config, ...(saved.config || {}) },
+            safety: { ...def.safety, ...(saved.safety || {}) },
+            list1: Array.isArray(saved.list1) ? saved.list1 : def.list1,
+            accounts: Array.isArray(saved.accounts) ? saved.accounts : def.accounts,
+            popups: Array.isArray(saved.popups) ? saved.popups : def.popups,
+            jobs: saved.jobs && Object.keys(saved.jobs).length ? saved.jobs : def.jobs,
+            workflows: Array.isArray(saved.workflows) ? saved.workflows : def.workflows,
+            syncTasks: Array.isArray(saved.syncTasks) ? saved.syncTasks : def.syncTasks
+          };
+        } catch {
+          return def;
+        }
+      }
+
+      let state = loadState();
+      let currentJobKey = Object.keys(state.jobs)[0] || 'zwms';
+      let currentCodeTab = 'au3';
+      let parsedCsvRows = null;
+
+      function saveState(quiet = true) {
+        const toSave = structuredClone(state);
+        if (!state.config.persistPass) {
+          toSave.config.sapPass = '';
+          toSave.accounts = toSave.accounts.map((a) => ({ ...a, pass: '' }));
+        }
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+          const now = new Date().toTimeString().slice(0, 8);
+          const el = $('#side-save-state');
+          if (el) el.textContent = `Đã lưu lúc ${now}`;
+          if (!quiet) showToast('Đã lưu cấu hình trên trình duyệt!', 'ok');
+        } catch {
+          showToast('Không thể lưu vào localStorage.', 'warn');
+        }
+      }
+
+      // ---------- Theme ----------
+      function applyTheme(theme) {
+        document.documentElement.setAttribute('data-theme', theme);
+        try { localStorage.setItem(THEME_KEY, theme); } catch {}
+      }
+      applyTheme(localStorage.getItem(THEME_KEY) || 'light');
+      function toggleTheme() {
+        const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+        applyTheme(cur);
+      }
+      $('#btn-theme-toggle').addEventListener('click', toggleTheme);
+      $('#btn-theme-mobile').addEventListener('click', toggleTheme);
+
+      // ---------- Tabs ----------
+      function switchTab(tabKey) {
+        $$('.panel').forEach((p) => { p.hidden = p.id !== `panel-${tabKey}`; });
+        $$('.nav-tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tabKey));
+        if (tabKey === 'code') renderCodePreview();
+      }
+      $$('.nav-tab').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+      // ---------- Log Console ----------
+      const logEl = $('#execution-log');
+      const progressBar = $('#run-progress-bar');
+      const stepLabel = $('#run-step-label');
+      const stepPct = $('#run-step-pct');
+      const globalRunPill = $('#global-run-pill');
+      const pauseBtn = $('#btn-pause-resume');
+
+      function appendLog(msg, tone = 'info') {
+        const line = document.createElement('div');
+        const cls = tone === 'ok' ? 'log-ok' : tone === 'warn' ? 'log-warn' : tone === 'err' ? 'log-err' : tone === 'muted' ? 'log-muted' : '';
+        line.className = `log-line ${cls}`;
+        const t = new Date().toTimeString().slice(0, 8);
+        line.textContent = `[${t}] ${msg}`;
+        logEl.appendChild(line);
+        logEl.scrollTop = logEl.scrollHeight;
+      }
+
+      function setRunStatus(text, variant = 'primary') {
+        globalRunPill.textContent = text;
+        globalRunPill.className = `pill ${variant}`;
+      }
+
+      // ---------- Modal Helper ----------
+      let modalConfirmCb = null;
+      function openModal(title, html, onConfirm, confirmText = 'Lưu') {
+        $('#modal-title').textContent = title;
+        $('#modal-body').innerHTML = html;
+        $('#modal-confirm').textContent = confirmText;
+        modalConfirmCb = onConfirm;
+        $('#modal-backdrop').hidden = false;
+        const firstInput = $('#modal-body input, #modal-body select, #modal-body textarea');
+        if (firstInput) setTimeout(() => firstInput.focus(), 40);
+      }
+      function closeModal() {
+        $('#modal-backdrop').hidden = true;
+        modalConfirmCb = null;
+      }
+      $('#modal-close').addEventListener('click', closeModal);
+      $('#modal-cancel').addEventListener('click', closeModal);
+      $('#modal-backdrop').addEventListener('click', (e) => {
+        if (e.target === $('#modal-backdrop')) closeModal();
+      });
+      $('#modal-confirm').addEventListener('click', () => {
+        if (modalConfirmCb && modalConfirmCb() !== false) closeModal();
+      });
+
+      // ---------- Sync Badges & Status ----------
+      function updateGlobalIndicators() {
+        const enabledWf = state.workflows.filter((w) => w.enabled).length;
+        const totalWf = state.workflows.length;
+        const jobCount = Object.keys(state.jobs).length;
+        const enabledSync = state.syncTasks.filter((t) => t.enabled).length;
+
+        $('#badge-nav-wf').textContent = enabledWf;
+        $('#badge-nav-jobs').textContent = jobCount;
+        $('#badge-nav-sync').textContent = enabledSync;
+        $('#jobs-count-pill').textContent = `${jobCount} Job`;
+        $('#sync-count-pill').textContent = `${enabledSync} tác vụ bật`;
+        $('#accounts-count-pill').textContent = `${state.accounts.length} tài khoản`;
+        $('#popups-count-pill').textContent = `${state.popups.length} quy tắc`;
+        $('#list1-count-pill').textContent = `${state.list1.length} mã`;
+        $('#wf-summary-desc').textContent = `${enabledWf}/${totalWf} luồng đang bật · ${jobCount} Job · ${enabledSync} tác vụ đồng bộ GGS · ${state.popups.length} quy tắc popup`;
+
+        const sheetId = extractSheetId(state.config.ggsLink);
+        const sideGgs = $('#side-ggs-status');
+        const idBadge = $('#extracted-sheet-id-badge');
+        const openBtn = $('#btn-open-ggs');
+
+        if (state.config.ggsLink.includes('/spreadsheets/d/e/')) {
+          sideGgs.innerHTML = '<span class="dot err"></span><span>Link chỉ xem</span>';
+          idBadge.textContent = 'Cần link /d/<ID>/edit (không dùng /d/e/)';
+          openBtn.hidden = true;
+        } else if (sheetId) {
+          sideGgs.innerHTML = `<span class="dot"></span><span>${state.config.gasUrl ? 'Đủ GGS + /exec' : 'Đã gắn ID'}</span>`;
+          idBadge.textContent = `ID: ${sheetId.slice(0, 14)}...`;
+          openBtn.href = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/edit`;
+          openBtn.hidden = false;
+        } else {
+          sideGgs.innerHTML = '<span class="dot warn"></span><span>Chưa gắn link</span>';
+          idBadge.textContent = 'Chưa có ID';
+          openBtn.hidden = true;
+        }
+
+        const pathEl = $('#side-sap-path');
+        const baseName = state.config.sapPath.split('\\').pop() || 'saplogon.exe';
+        pathEl.textContent = baseName;
+        pathEl.title = state.config.sapPath;
+      }
+
+      // ---------- Bind Quick Config ----------
+      function syncConfigInputsFromState() {
+        $('#cfg-ggs-link').value = state.config.ggsLink;
+        $('#cfg-ggs-tab').value = state.config.ggsTab;
+        $('#cfg-gas-url').value = state.config.gasUrl;
+        $('#cfg-gas-token').value = state.config.gasToken;
+        $('#cfg-ggs-mode').value = state.config.ggsMode;
+        $('#cfg-sap-user').value = state.config.sapUser;
+        $('#cfg-sap-pass').value = state.config.sapPass;
+        $('#cfg-wait-ms').value = state.config.waitMs;
+        $('#cfg-sap-path').value = state.config.sapPath;
+        $('#acc-sap-path').value = state.config.sapPath;
+        $('#acc-export-timeout').value = state.config.exportTimeoutSec;
+        $('#opt-persist-pass').checked = !!state.config.persistPass;
+        updateGlobalIndicators();
+      }
+
+      function bindConfigInput(id, key, isNum = false) {
+        $(id).addEventListener('input', (e) => {
+          state.config[key] = isNum ? (parseInt(e.target.value, 10) || 2000) : e.target.value.trim();
+          if (key === 'sapPath') {
+            $('#acc-sap-path').value = state.config.sapPath;
+            $('#cfg-sap-path').value = state.config.sapPath;
+          }
+          if (key === 'ggsLink') {
+            const sid = extractSheetId(state.config.ggsLink);
+            const pill = $('#quick-save-pill');
+            if (sid) {
+              pill.textContent = `Đã tách ID: ${sid.slice(0, 10)}...`;
+              pill.className = 'pill success';
+            } else if (state.config.ggsLink.includes('/spreadsheets/d/e/')) {
+              pill.textContent = 'Link /d/e/ không ghi được';
+              pill.className = 'pill danger';
+            } else {
+              pill.textContent = 'Tự lưu local';
+              pill.className = 'pill success';
+            }
+          }
+          saveState(true);
+          updateGlobalIndicators();
+          renderSyncTasks();
+          if (!$('#panel-code').hidden) renderCodePreview();
+        });
+      }
+
+      bindConfigInput('#cfg-ggs-link', 'ggsLink');
+      bindConfigInput('#cfg-ggs-tab', 'ggsTab');
+      bindConfigInput('#cfg-gas-url', 'gasUrl');
+      bindConfigInput('#cfg-gas-token', 'gasToken');
+      bindConfigInput('#cfg-sap-user', 'sapUser');
+      bindConfigInput('#cfg-sap-path', 'sapPath');
+      bindConfigInput('#acc-sap-path', 'sapPath');
+      bindConfigInput('#cfg-wait-ms', 'waitMs', true);
+      bindConfigInput('#acc-export-timeout', 'exportTimeoutSec', true);
+
+      $('#cfg-sap-pass').addEventListener('input', (e) => {
+        state.config.sapPass = e.target.value;
+        saveState(true);
+        if (!$('#panel-code').hidden) renderCodePreview();
+      });
+
+      $('#cfg-ggs-mode').addEventListener('change', (e) => {
+        state.config.ggsMode = e.target.value;
+        saveState(true);
+        appendLog(`Đổi chế độ ghi GGS mặc định: ${modeLabel(state.config.ggsMode)}`, 'muted');
+        if (!$('#panel-code').hidden) renderCodePreview();
+      });
+
+      $('#opt-persist-pass').addEventListener('change', (e) => {
+        state.config.persistPass = e.target.checked;
+        saveState(true);
+        showToast(
+          e.target.checked ? 'Đã bật lưu mật khẩu trên trình duyệt này.' : 'Đã tắt lưu mật khẩu — đã xóa mật khẩu khỏi localStorage.',
+          e.target.checked ? 'warn' : 'ok'
+        );
+      });
+
+      $('#btn-save-quick').addEventListener('click', () => {
+        saveState(false);
+        const sid = extractSheetId(state.config.ggsLink);
+        appendLog(`Đã lưu cấu hình: User=${state.config.sapUser || '(trống)'}, SheetID=${sid || '(chưa gắn)'}, Chế độ=${modeLabel(state.config.ggsMode)}`, 'ok');
+      });
+
+      // ---------- Render Workflows ----------
+      function renderWorkflows() {
+        const host = $('#workflow-list');
+        if (!state.workflows.length) {
+          host.innerHTML = '<div class="card"><p class="muted" style="margin:0">Chưa có luồng nào. Bấm <strong>+ Thêm luồng</strong> để tạo mới.</p></div>';
+          updateGlobalIndicators();
+          return;
+        }
+        host.innerHTML = state.workflows.map((wf, idx) => {
+          const acc = state.accounts.find((a) => a.id === wf.accountId);
+          const job = state.jobs[wf.jobKey];
+          const exportPath = job ? (job.exportPath || 'Chưa đặt') : 'Không rõ';
+          return `
+            <article class="card ${wf.enabled ? '' : 'wf-disabled'}">
+              <div class="card-header">
+                <div class="stack-sm" style="gap:3px">
+                  <div class="card-title-row">
+                    <span class="index-chip">#${String(idx + 1).padStart(2, '0')}</span>
+                    <h2>${esc(wf.name)}</h2>
+                    <span class="pill ${wf.enabled ? 'success' : ''}">${wf.enabled ? 'Đang bật' : 'Đã tắt'}</span>
+                  </div>
+                  <div class="muted" style="font-size:12.5px">
+                    TK: <span class="mono">${esc(acc ? `${acc.name} (${acc.user})` : 'Chưa gán')}</span>
+                    · Job: <strong>${esc(job ? job.title : wf.jobKey)}</strong>
+                    ${job ? `<span class="subtle">(${job.steps.length} bước)</span>` : ''}
+                  </div>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn btn-soft btn-sm" data-wf-run="${esc(wf.id)}">Chạy thử</button>
+                  <button type="button" class="btn btn-ghost btn-sm btn-icon" data-wf-edit="${esc(wf.id)}" title="Sửa luồng" aria-label="Sửa ${esc(wf.name)}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"></path><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path></svg>
+                  </button>
+                  <button type="button" class="btn btn-ghost btn-sm btn-icon" data-wf-del="${esc(wf.id)}" title="Xóa luồng" aria-label="Xóa ${esc(wf.name)}">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14H6L5 6"></path><path d="M10 11v6M14 11v6"></path></svg>
+                  </button>
+                  <button type="button" class="switch" role="switch" aria-checked="${wf.enabled}" aria-label="Bật tắt ${esc(wf.name)}" data-wf-toggle="${esc(wf.id)}"></button>
+                </div>
+              </div>
+              <div class="meta-grid">
+                <div class="meta-cell">
+                  <span class="meta-label">${esc(wf.meta1Label || 'Thông số')}</span>
+                  <span class="meta-value" title="${esc(wf.meta1Val)}">${esc(wf.meta1Val || '—')}</span>
+                </div>
+                <div class="meta-cell">
+                  <span class="meta-label">File xuất Excel</span>
+                  <span class="meta-value" title="${esc(exportPath)}">${esc(exportPath)}</span>
+                </div>
+                <div class="meta-cell">
+                  <span class="meta-label">Sau khi xong</span>
+                  <span class="meta-value">${esc(wf.afterAction || 'Hoàn tất')}</span>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+        updateGlobalIndicators();
+      }
+
+      function openWorkflowModal(wf = null) {
+        const isNew = !wf;
+        const accOptions = state.accounts.map((a) => `<option value="${esc(a.id)}" ${wf && wf.accountId === a.id ? 'selected' : ''}>${esc(a.name)} (${esc(a.user)})</option>`).join('');
+        const jobOptions = Object.entries(state.jobs).map(([k, j]) => `<option value="${esc(k)}" ${wf && wf.jobKey === k ? 'selected' : ''}>${esc(j.title)}</option>`).join('');
+        openModal(isNew ? 'Thêm luồng chạy mới' : 'Chỉnh sửa luồng', `
+          <label class="field"><span class="field-label">Tên luồng</span><input class="input" id="m-wf-name" value="${esc(wf ? wf.name : '')}" placeholder="vd: Xuất báo cáo sáng"></label>
+          <div class="grid-2">
+            <label class="field"><span class="field-label">Tài khoản SAP</span><select class="select" id="m-wf-acc">${accOptions}</select></label>
+            <label class="field"><span class="field-label">Job thực thi</span><select class="select" id="m-wf-job">${jobOptions}</select></label>
+          </div>
+          <div class="grid-2">
+            <label class="field"><span class="field-label">Nhãn thông số</span><input class="input" id="m-wf-m1l" value="${esc(wf ? wf.meta1Label : 'Layout / Plant')}"></label>
+            <label class="field"><span class="field-label">Giá trị thông số</span><input class="input mono" id="m-wf-m1v" value="${esc(wf ? wf.meta1Val : '')}"></label>
+          </div>
+          <label class="field"><span class="field-label">Sau khi hoàn tất</span><input class="input" id="m-wf-after" value="${esc(wf ? wf.afterAction : 'Hoàn tất & báo')}"></label>
+        `, () => {
+          const name = $('#m-wf-name').value.trim();
+          if (!name) { showToast('Vui lòng nhập tên luồng.', 'warn'); return false; }
+          const data = {
+            name,
+            accountId: $('#m-wf-acc').value,
+            jobKey: $('#m-wf-job').value,
+            meta1Label: $('#m-wf-m1l').value.trim() || 'Thông số',
+            meta1Val: $('#m-wf-m1v').value.trim(),
+            afterAction: $('#m-wf-after').value.trim() || 'Hoàn tất'
+          };
+          if (isNew) {
+            state.workflows.push({ id: uid('wf'), enabled: true, ...data });
+          } else {
+            Object.assign(wf, data);
+          }
+          saveState(true);
+          renderWorkflows();
+          showToast(isNew ? 'Đã thêm luồng mới!' : 'Đã cập nhật luồng!', 'ok');
+        });
+      }
+
+      $('#btn-open-add-wf').addEventListener('click', () => openWorkflowModal(null));
+      $('#workflow-list').addEventListener('click', (e) => {
+        const toggle = e.target.closest('[data-wf-toggle]');
+        const runBtn = e.target.closest('[data-wf-run]');
+        const editBtn = e.target.closest('[data-wf-edit]');
+        const delBtn = e.target.closest('[data-wf-del]');
+        if (toggle) {
+          const wf = state.workflows.find((w) => w.id === toggle.dataset.wfToggle);
+          if (wf) {
+            wf.enabled = !wf.enabled;
+            saveState(true);
+            renderWorkflows();
+          }
+        } else if (runBtn) {
+          const wf = state.workflows.find((w) => w.id === runBtn.dataset.wfRun);
+          if (wf) startSimulation([wf]);
+        } else if (editBtn) {
+          const wf = state.workflows.find((w) => w.id === editBtn.dataset.wfEdit);
+          if (wf) openWorkflowModal(wf);
+        } else if (delBtn) {
+          state.workflows = state.workflows.filter((w) => w.id !== delBtn.dataset.wfDel);
+          saveState(true);
+          renderWorkflows();
+          showToast('Đã xóa luồng.', 'ok');
+        }
+      });
+
+      // ---------- Simulation Runner ----------
+      let simTimer = null;
+      let simQueue = [];
+      let simIdx = 0;
+      let simPaused = false;
+
+      function buildStepsForWorkflow(wf) {
+        const acc = state.accounts.find((a) => a.id === wf.accountId);
+        const job = state.jobs[wf.jobKey];
+        const steps = [
+          `[${wf.name}] Mở ${state.config.sapPath.split('\\').pop() || 'saplogon.exe'} & đăng nhập ${acc ? acc.user : state.config.sapUser || '(chưa đặt)'}`
+        ];
+        if (job) {
+          job.steps.forEach((s) => {
+            if (s.type === 'Đồng bộ GGS') {
+              const sid = extractSheetId(state.config.ggsLink);
+              steps.push(`[${wf.name}] Đồng bộ GGS (${s.detail}) → ${sid ? `ID ${sid.slice(0, 10)}...` : '⚠ Chưa gắn link GGS'}`);
+            } else {
+              steps.push(`[${wf.name}] ${s.type}: ${s.detail}`);
+            }
+          });
+        }
+        return steps;
+      }
+
+      function stepSim() {
+        if (simIdx >= simQueue.length) {
+          clearInterval(simTimer);
+          simTimer = null;
+          simPaused = false;
+          pauseBtn.textContent = 'Tạm dừng';
+          progressBar.style.width = '100%';
+          stepPct.textContent = '100%';
+          stepLabel.textContent = 'Hoàn tất mô phỏng';
+          setRunStatus('Hoàn tất', 'success');
+          appendLog('Hoàn tất toàn bộ bước mô phỏng! Hãy tải mã .au3 + .ps1 để chạy thật trên Windows.', 'ok');
+          return;
+        }
+        const msg = simQueue[simIdx];
+        const pct = Math.round(((simIdx + 1) / simQueue.length) * 100);
+        progressBar.style.width = `${pct}%`;
+        stepPct.textContent = `${pct}%`;
+        stepLabel.textContent = `Bước ${simIdx + 1}/${simQueue.length}`;
+        const isWarn = msg.includes('⚠');
+        appendLog(`[${simIdx + 1}/${simQueue.length}] ${msg}`, isWarn ? 'warn' : 'info');
+        simIdx++;
+      }
+
+      function startSimulation(wfList) {
+        if (simTimer) { clearInterval(simTimer); simTimer = null; }
+        if (!wfList.length) {
+          appendLog('Không có luồng nào đang bật để chạy.', 'warn');
+          showToast('Hãy bật ít nhất 1 luồng trước khi chạy.', 'warn');
+          return;
+        }
+        simQueue = wfList.flatMap(buildStepsForWorkflow);
+        simIdx = 0;
+        simPaused = false;
+        pauseBtn.textContent = 'Tạm dừng';
+        const tick = Math.min(Math.max(Number(state.config.waitMs) || 800, 350), 1600);
+        setRunStatus('Đang mô phỏng...', 'primary');
+        if (!extractSheetId(state.config.ggsLink)) {
+          appendLog('Lưu ý: Anh chưa dán Link/ID Google Sheets — các bước GGS sẽ báo cảnh báo.', 'warn');
+        }
+        appendLog(`Bắt đầu mô phỏng ${wfList.length} luồng (${simQueue.length} bước)...`, 'ok');
+        stepSim();
+        simTimer = setInterval(() => { if (!simPaused) stepSim(); }, tick);
+      }
+
+      $('#btn-run-all').addEventListener('click', () => startSimulation(state.workflows.filter((w) => w.enabled)));
+      $('#btn-run-quick').addEventListener('click', () => {
+        const job = state.jobs[currentJobKey];
+        if (!job) return;
+        startSimulation([{
+          name: job.title,
+          accountId: state.accounts[0]?.id || '',
+          jobKey: currentJobKey
+        }]);
+      });
+
+      $('#btn-pause-resume').addEventListener('click', () => {
+        if (!simTimer && simIdx >= simQueue.length) return;
+        simPaused = !simPaused;
+        pauseBtn.textContent = simPaused ? 'Chạy tiếp' : 'Tạm dừng';
+        setRunStatus(simPaused ? 'Tạm dừng' : 'Đang mô phỏng...', simPaused ? 'warning' : 'primary');
+        appendLog(simPaused ? 'Đã tạm dừng mô phỏng.' : 'Tiếp tục chạy mô phỏng...', simPaused ? 'warn' : 'ok');
+      });
+
+      $('#btn-next-step').addEventListener('click', () => {
+        if (simIdx >= simQueue.length) return;
+        if (!simPaused) {
+          simPaused = true;
+          pauseBtn.textContent = 'Chạy tiếp';
+          setRunStatus('Tạm dừng', 'warning');
+        }
+        stepSim();
+      });
+
+      $('#btn-stop-all').addEventListener('click', () => {
+        if (simTimer) { clearInterval(simTimer); simTimer = null; }
+        simPaused = false;
+        simIdx = simQueue.length;
+        pauseBtn.textContent = 'Tạm dừng';
+        setRunStatus('Đã dừng', 'danger');
+        stepLabel.textContent = 'Đã dừng khẩn cấp';
+        appendLog('Người dùng đã nhấn Dừng khẩn cấp.', 'err');
+      });
+
+      $('#btn-clear-log').addEventListener('click', () => {
+        logEl.innerHTML = '';
+        progressBar.style.width = '0%';
+        stepPct.textContent = '0%';
+        stepLabel.textContent = 'Sẵn sàng thực thi';
+        setRunStatus('Chờ lệnh', 'primary');
+      });
+
+      $('#btn-export-log').addEventListener('click', () => {
+        const text = $$('.log-line', logEl).map((el) => el.textContent).join('\n');
+        downloadFile('duongkaka_log.txt', text || '(trống)');
+      });
+
+      // ---------- Render Jobs & Steps ----------
+      function renderJobs() {
+        const keys = Object.keys(state.jobs);
+        if (!keys.includes(currentJobKey)) currentJobKey = keys[0] || '';
+        $('#job-selector-list').innerHTML = keys.map((k) => {
+          const j = state.jobs[k];
+          return `
+            <button type="button" class="job-item ${k === currentJobKey ? 'active' : ''}" data-select-job="${esc(k)}">
+              <div style="min-width:0">
+                <div style="font-weight:700" class="truncate">${esc(j.title)}</div>
+                <div class="mono subtle truncate">${j.steps.length} bước · ${esc(j.exportPath || 'chưa đặt path')}</div>
+              </div>
+              <span class="subtle">›</span>
+            </button>
+          `;
+        }).join('');
+
+        const job = state.jobs[currentJobKey];
+        if (!job) {
+          $('#active-job-title').textContent = 'Chưa có Job';
+          $('#active-job-sub').textContent = '';
+          $('#job-steps-list').innerHTML = '';
+          updateGlobalIndicators();
+          return;
+        }
+        $('#active-job-title').textContent = `Chuỗi thao tác: ${job.title}`;
+        $('#active-job-sub').textContent = `${job.sub || ''} ${job.exportPath ? `· Xuất: ${job.exportPath}` : ''}`;
+
+        $('#job-steps-list').innerHTML = job.steps.length ? job.steps.map((s, i) => `
+          <div class="step-row">
+            <div class="step-main">
+              <span class="index-chip">${String(i + 1).padStart(2, '0')}</span>
+              <span class="pill primary">${esc(s.type)}</span>
+              <span class="step-detail" title="${esc(s.detail)}">${esc(s.detail)}</span>
+            </div>
+            <div class="row" style="gap:4px;flex-shrink:0">
+              <span class="mono subtle tabular" style="margin-right:4px">${Number(s.delay) || 0}ms</span>
+              <button type="button" class="btn btn-ghost btn-sm btn-icon" data-step-up="${i}" title="Di chuyển lên" aria-label="Lên">↑</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-icon" data-step-down="${i}" title="Di chuyển xuống" aria-label="Xuống">↓</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-icon" data-step-edit="${i}" title="Sửa bước" aria-label="Sửa">✎</button>
+              <button type="button" class="btn btn-ghost btn-sm btn-icon" data-step-del="${i}" title="Xóa bước" aria-label="Xóa">✕</button>
+            </div>
+          </div>
+        `).join('') : '<div class="muted" style="padding:12px 0">Job chưa có bước nào. Hãy thêm bước ở thanh trên.</div>';
+
+        updateGlobalIndicators();
+      }
+
+      $('#job-selector-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-select-job]');
+        if (btn) {
+          currentJobKey = btn.dataset.selectJob;
+          renderJobs();
+        }
+      });
+
+      $('#btn-add-step').addEventListener('click', () => {
+        const job = state.jobs[currentJobKey];
+        if (!job) return;
+        const type = $('#new-step-type').value;
+        const detail = $('#new-step-detail').value.trim();
+        const delay = Math.max(0, parseInt($('#new-step-delay').value, 10) || 2000);
+        if (!detail) { showToast('Hãy nhập chi tiết bước thao tác.', 'warn'); return; }
+        job.steps.push({ type, detail, delay });
+        $('#new-step-detail').value = '';
+        saveState(true);
+        renderJobs();
+        renderWorkflows();
+      });
+
+      $('#job-steps-list').addEventListener('click', (e) => {
+        const job = state.jobs[currentJobKey];
+        if (!job) return;
+        const up = e.target.closest('[data-step-up]');
+        const down = e.target.closest('[data-step-down]');
+        const del = e.target.closest('[data-step-del]');
+        const edit = e.target.closest('[data-step-edit]');
+        if (up) {
+          const i = Number(up.dataset.stepUp);
+          if (i > 0) [job.steps[i - 1], job.steps[i]] = [job.steps[i], job.steps[i - 1]];
+        } else if (down) {
+          const i = Number(down.dataset.stepDown);
+          if (i < job.steps.length - 1) [job.steps[i + 1], job.steps[i]] = [job.steps[i], job.steps[i + 1]];
+        } else if (del) {
+          job.steps.splice(Number(del.dataset.stepDel), 1);
+        } else if (edit) {
+          const i = Number(edit.dataset.stepEdit);
+          const s = job.steps[i];
+          const types = ['T-Code', 'Nhập mã', 'Phím', 'Click / Tọa độ', 'Dán List', 'Chờ màn hình', 'Xuất Excel', 'Đồng bộ GGS'];
+          openModal(`Sửa bước #${String(i + 1).padStart(2, '0')}`, `
+            <label class="field"><span class="field-label">Loại thao tác</span>
+              <select class="select" id="m-step-type">${types.map((t) => `<option value="${esc(t)}" ${t === s.type ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
+            </label>
+            <label class="field"><span class="field-label">Chi tiết</span><input class="input" id="m-step-detail" value="${esc(s.detail)}"></label>
+            <label class="field"><span class="field-label">Độ trễ (ms)</span><input class="input mono" type="number" min="0" step="250" id="m-step-delay" value="${esc(s.delay)}"></label>
+          `, () => {
+            const detail = $('#m-step-detail').value.trim();
+            if (!detail) { showToast('Chi tiết không được để trống.', 'warn'); return false; }
+            job.steps[i] = {
+              type: $('#m-step-type').value,
+              detail,
+              delay: Math.max(0, parseInt($('#m-step-delay').value, 10) || 0)
+            };
+            saveState(true);
+            renderJobs();
+          });
+          return;
+        } else {
+          return;
+        }
+        saveState(true);
+        renderJobs();
+        renderWorkflows();
+      });
+
+      $('#btn-add-job').addEventListener('click', () => {
+        openModal('Tạo Job mới', `
+          <label class="field"><span class="field-label">Tên Job</span><input class="input" id="m-job-title" placeholder="vd: ZMM01 — Tồn vật tư"></label>
+          <label class="field"><span class="field-label">Mô tả ngắn</span><input class="input" id="m-job-sub" placeholder="vd: Xuất file định kỳ mỗi sáng"></label>
+          <label class="field"><span class="field-label">Đường dẫn file Excel xuất</span><input class="input mono" id="m-job-export" placeholder="D:\\SAP\\REPORT.xlsx"></label>
+        `, () => {
+          const title = $('#m-job-title').value.trim();
+          if (!title) { showToast('Vui lòng nhập tên Job.', 'warn'); return false; }
+          const key = uid('job');
+          state.jobs[key] = {
+            title,
+            sub: $('#m-job-sub').value.trim(),
+            exportPath: $('#m-job-export').value.trim(),
+            steps: []
+          };
+          currentJobKey = key;
+          saveState(true);
+          renderJobs();
+          renderWorkflows();
+        });
+      });
+
+      $('#btn-edit-job-meta').addEventListener('click', () => {
+        const job = state.jobs[currentJobKey];
+        if (!job) return;
+        openModal('Sửa thông tin Job', `
+          <label class="field"><span class="field-label">Tên Job</span><input class="input" id="m-job-title" value="${esc(job.title)}"></label>
+          <label class="field"><span class="field-label">Mô tả</span><input class="input" id="m-job-sub" value="${esc(job.sub || '')}"></label>
+          <label class="field"><span class="field-label">Đường dẫn file Excel xuất</span><input class="input mono" id="m-job-export" value="${esc(job.exportPath || '')}"></label>
+        `, () => {
+          const title = $('#m-job-title').value.trim();
+          if (!title) return false;
+          job.title = title;
+          job.sub = $('#m-job-sub').value.trim();
+          job.exportPath = $('#m-job-export').value.trim();
+          saveState(true);
+          renderJobs();
+          renderWorkflows();
+        });
+      });
+
+      $('#btn-delete-job').addEventListener('click', () => {
+        if (Object.keys(state.jobs).length <= 1) {
+          showToast('Cần giữ lại ít nhất 1 Job.', 'warn');
+          return;
+        }
+        delete state.jobs[currentJobKey];
+        currentJobKey = Object.keys(state.jobs)[0];
+        saveState(true);
+        renderJobs();
+        renderWorkflows();
+        showToast('Đã xóa Job.', 'ok');
+      });
+
+      // ---------- List 1 ----------
+      function renderList1() {
+        $('#list1-tags').innerHTML = state.list1.map((item, i) => `
+          <span class="tag">${esc(item)} <button type="button" data-del-list1="${i}" aria-label="Xóa ${esc(item)}">×</button></span>
+        `).join('');
+        updateGlobalIndicators();
+      }
+      $('#list1-tags').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-del-list1]');
+        if (!btn) return;
+        state.list1.splice(Number(btn.dataset.delList1), 1);
+        saveState(true);
+        renderList1();
+      });
+      $('#btn-add-list1').addEventListener('click', () => {
+        const raw = $('#new-list1-input').value.trim();
+        if (!raw) return;
+        const parts = raw.split(/[,;\n\r]+/).map((s) => s.trim()).filter(Boolean);
+        parts.forEach((p) => { if (!state.list1.includes(p)) state.list1.push(p); });
+        $('#new-list1-input').value = '';
+        saveState(true);
+        renderList1();
+      });
+      $('#btn-copy-list1').addEventListener('click', () => copyText(state.list1.join('\n'), 'Đã sao chép List 1!'));
+
+      // ---------- Sync Tasks ----------
+      function renderSyncTasks() {
+        const host = $('#sync-tasks-container');
+        const globalSid = extractSheetId(state.config.ggsLink);
+        host.innerHTML = state.syncTasks.length ? state.syncTasks.map((t) => {
+          const effectiveId = t.sheetId || globalSid;
+          return `
+            <article class="card ${t.enabled ? '' : 'wf-disabled'}">
+              <div class="card-header">
+                <div class="card-title-row">
+                  <h2>${esc(t.name)}</h2>
+                  <span class="pill ${t.enabled ? 'success' : ''}">${t.enabled ? 'Tự động chạy' : 'Tắt'}</span>
+                  <span class="pill primary">${esc(modeLabel(t.mode))}</span>
+                  <span class="pill">Tab: ${esc(t.sheetTab || 'Sheet1')}</span>
+                </div>
+                <div class="row">
+                  <button type="button" class="btn btn-ghost btn-sm btn-icon" data-sync-del="${esc(t.id)}" title="Xóa tác vụ" aria-label="Xóa ${esc(t.name)}">✕</button>
+                  <button type="button" class="switch" role="switch" aria-checked="${t.enabled}" data-sync-toggle="${esc(t.id)}" aria-label="Bật tắt ${esc(t.name)}"></button>
+                </div>
+              </div>
+              <div class="sync-meta-grid divider-top">
+                <div class="meta-cell">
+                  <span class="meta-label">File Excel nguồn</span>
+                  <span class="meta-value" title="${esc(t.excelPath)}">${esc(t.excelPath)}</span>
+                </div>
+                <div class="meta-cell">
+                  <span class="meta-label">Google Sheet ID đích</span>
+                  <span class="meta-value ${effectiveId ? '' : 'subtle'}" title="${esc(effectiveId)}">${esc(effectiveId ? (t.sheetId ? t.sheetId : `${effectiveId} (link chung)`) : 'Chưa gắn link GGS')}</span>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('') : '<div class="card"><p class="muted" style="margin:0">Chưa có tác vụ đồng bộ nào.</p></div>';
+        updateGlobalIndicators();
+      }
+
+      $('#sync-tasks-container').addEventListener('click', (e) => {
+        const tg = e.target.closest('[data-sync-toggle]');
+        const del = e.target.closest('[data-sync-del]');
+        if (tg) {
+          const item = state.syncTasks.find((t) => t.id === tg.dataset.syncToggle);
+          if (item) { item.enabled = !item.enabled; saveState(true); renderSyncTasks(); }
+        } else if (del) {
+          state.syncTasks = state.syncTasks.filter((t) => t.id !== del.dataset.syncDel);
+          saveState(true);
+          renderSyncTasks();
+        }
+      });
+
+      $('#btn-add-sync').addEventListener('click', () => {
+        const name = $('#sync-name').value.trim();
+        const excelPath = $('#sync-path').value.trim();
+        const sheetTab = $('#sync-tab-name').value.trim() || name || 'Sheet1';
+        const rawSheet = $('#sync-sheet-id').value.trim();
+        const sheetId = rawSheet ? extractSheetId(rawSheet) : '';
+        const mode = $('#sync-mode').value;
+        if (!name || !excelPath) { showToast('Hãy nhập tên tác vụ và đường dẫn Excel.', 'warn'); return; }
+        state.syncTasks.push({ id: uid('sync'), name, enabled: true, excelPath, sheetId, sheetTab, mode });
+        $('#sync-name').value = '';
+        $('#sync-path').value = '';
+        $('#sync-tab-name').value = '';
+        $('#sync-sheet-id').value = '';
+        saveState(true);
+        renderSyncTasks();
+        showToast('Đã thêm tác vụ đồng bộ!', 'ok');
+      });
+
+      // ---------- Live GGS Test & Direct CSV Upload ----------
+      async function postToGas(payload) {
+        const url = state.config.gasUrl.trim();
+        if (!url) {
+          throw new Error('Anh chưa nhập Link Web App Apps Script (/exec) ở tab Bảng chạy luồng.');
+        }
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            ...payload,
+            token: state.config.gasToken || ''
+          })
+        });
+        const text = await res.text();
+        try { return JSON.parse(text); } catch { return { ok: res.ok, raw: text.slice(0, 240) }; }
+      }
+
+      $('#btn-test-ggs-get').addEventListener('click', async () => {
+        const out = $('#ggs-test-result');
+        const url = state.config.gasUrl.trim();
+        if (!url) { out.textContent = '⚠ Chưa có link Web App Apps Script (/exec).'; return; }
+        out.textContent = 'Đang kiểm tra kết nối GET...';
+        try {
+          const res = await fetch(url, { method: 'GET' });
+          const text = await res.text();
+          out.textContent = `✓ HTTP ${res.status}: ${text.slice(0, 260)}`;
+          showToast('Kết nối Web App thành công!', 'ok');
+        } catch (err) {
+          out.textContent = `✕ Không thể gọi GET (${err.message}). Kiểm tra Deploy Web app: "Execute as: Me" và "Who has access: Anyone".`;
+          showToast('Lỗi kết nối Web App.', 'err');
+        }
+      });
+
+      $('#btn-test-ggs-post').addEventListener('click', async () => {
+        const out = $('#ggs-test-result');
+        const sheetId = extractSheetId(state.config.ggsLink);
+        out.textContent = 'Đang gửi 1 dòng thử nghiệm lên Google Sheets...';
+        try {
+          const data = await postToGas({
+            sheetId,
+            sheetName: state.config.ggsTab || 'Sheet1',
+            mode: 'append_last_row',
+            jobName: 'duongkaka_test',
+            rows: [['TEST_DUONGKAKA', new Date().toLocaleString('vi-VN'), 'OK']]
+          });
+          out.textContent = `✓ Phản hồi: ${JSON.stringify(data)}`;
+          showToast('Đã gửi dòng test lên GGS!', 'ok');
+        } catch (err) {
+          out.textContent = `✕ Lỗi gửi POST: ${err.message}`;
+          showToast(err.message, 'err');
+        }
+      });
+
+      function parseDelimitedText(text) {
+        const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter((l) => l.length > 0);
+        if (!lines.length) return [];
+        const delim = lines[0].includes('\t') ? '\t' : ',';
+        return lines.map((line) => {
+          const cells = [];
+          let cur = '';
+          let inQ = false;
+          for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') {
+              if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
+              else inQ = !inQ;
+            } else if (ch === delim && !inQ) {
+              cells.push(cur); cur = '';
+            } else {
+              cur += ch;
+            }
+          }
+          cells.push(cur);
+          return cells;
+        });
+      }
+
+      function handleCsvFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          parsedCsvRows = parseDelimitedText(String(reader.result || ''));
+          $('#csv-file-status').textContent = `Đã đọc: ${file.name} (${parsedCsvRows.length} dòng)`;
+          $('#btn-upload-csv').disabled = parsedCsvRows.length === 0;
+        };
+        reader.readAsText(file, 'utf-8');
+      }
+
+      $('#csv-file-input').addEventListener('change', (e) => handleCsvFile(e.target.files[0]));
+      const dz = $('#csv-dropzone');
+      dz.addEventListener('dragover', (e) => { e.preventDefault(); dz.classList.add('dragover'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+      dz.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dz.classList.remove('dragover');
+        handleCsvFile(e.dataTransfer.files[0]);
+      });
+
+      $('#btn-upload-csv').addEventListener('click', async () => {
+        if (!parsedCsvRows || !parsedCsvRows.length) return;
+        const skip = $('#csv-skip-header').checked;
+        const rows = skip ? parsedCsvRows.slice(1) : parsedCsvRows;
+        const out = $('#ggs-test-result');
+        if (!rows.length) { showToast('Không còn dòng dữ liệu nào sau khi bỏ tiêu đề.', 'warn'); return; }
+        out.textContent = `Đang đẩy ${rows.length} dòng lên Google Sheets...`;
+        try {
+          const res = await postToGas({
+            sheetId: extractSheetId(state.config.ggsLink),
+            sheetName: state.config.ggsTab || 'Sheet1',
+            mode: state.config.ggsMode,
+            jobName: 'csv_browser_upload',
+            rows
+          });
+          out.textContent = `✓ Đã đẩy xong: ${JSON.stringify(res)}`;
+          appendLog(`[GGS] Đẩy trực tiếp ${rows.length} dòng từ CSV thành công.`, 'ok');
+          showToast(`Đã đẩy ${rows.length} dòng lên GGS!`, 'ok');
+        } catch (err) {
+          out.textContent = `✕ Lỗi đẩy CSV: ${err.message}`;
+          showToast(err.message, 'err');
+        }
+      });
+
+      // ---------- Accounts, Popups & Safety ----------
+      function renderAccounts() {
+        $('#accounts-list').innerHTML = state.accounts.map((a) => `
+          <div class="step-row">
+            <div class="stack-sm" style="gap:2px;min-width:130px">
+              <strong>${esc(a.name)}</strong>
+              <span class="mono subtle">${esc(a.user)} · ${esc(a.system || 'SAP')}</span>
+            </div>
+            <div class="row" style="flex:1;justify-content:flex-end">
+              <input class="input mono" type="password" style="max-width:200px" value="${esc(a.pass)}" placeholder="Mật khẩu (tùy chọn)" data-acc-pass="${esc(a.id)}" aria-label="Mật khẩu ${esc(a.name)}">
+              <button type="button" class="btn btn-ghost btn-sm btn-icon" data-acc-del="${esc(a.id)}" title="Xóa tài khoản" aria-label="Xóa">✕</button>
+            </div>
+          </div>
+        `).join('');
+        updateGlobalIndicators();
+      }
+
+      $('#accounts-list').addEventListener('input', (e) => {
+        const inp = e.target.closest('[data-acc-pass]');
+        if (!inp) return;
+        const acc = state.accounts.find((a) => a.id === inp.dataset.accPass);
+        if (acc) { acc.pass = inp.value; saveState(true); }
+      });
+
+      $('#accounts-list').addEventListener('click', (e) => {
+        const del = e.target.closest('[data-acc-del]');
+        if (!del) return;
+        state.accounts = state.accounts.filter((a) => a.id !== del.dataset.accDel);
+        saveState(true);
+        renderAccounts();
+        renderWorkflows();
+      });
+
+      $('#btn-add-account').addEventListener('click', () => {
+        openModal('Thêm tài khoản SAP', `
+          <label class="field"><span class="field-label">Tên gợi nhớ</span><input class="input" id="m-acc-name" placeholder="vd: Kho 1300"></label>
+          <div class="grid-2">
+            <label class="field"><span class="field-label">Username SAP</span><input class="input mono" id="m-acc-user" placeholder="vd: sap_user"></label>
+            <label class="field"><span class="field-label">Hệ thống / Connection</span><input class="input" id="m-acc-sys" placeholder="vd: PRD"></label>
+          </div>
+        `, () => {
+          const name = $('#m-acc-name').value.trim();
+          const user = $('#m-acc-user').value.trim();
+          if (!name || !user) { showToast('Nhập đủ tên và username.', 'warn'); return false; }
+          state.accounts.push({ id: uid('acc'), name, user, pass: '', system: $('#m-acc-sys').value.trim() || 'SAP' });
+          saveState(true);
+          renderAccounts();
+          renderWorkflows();
+        });
+      });
+
+      function renderPopups() {
+        const actionNames = { '!y': 'Alt+Y', '!a': 'Alt+A', '{ENTER}': 'Enter', '{ESC}': 'Esc', 'PAUSE': 'Tạm dừng' };
+        $('#popup-rules-list').innerHTML = state.popups.map((p) => `
+          <div class="step-row">
+            <span style="font-size:13px;min-width:0;flex:1">${esc(p.title)}</span>
+            <div class="row" style="gap:6px;flex-wrap:nowrap;flex-shrink:0">
+              <span class="pill ${p.action === 'PAUSE' ? 'warning' : 'primary'} mono">${esc(actionNames[p.action] || p.action)}</span>
+              <button type="button" class="btn btn-ghost btn-sm btn-icon" data-pop-del="${esc(p.id)}" aria-label="Xóa quy tắc">✕</button>
+            </div>
+          </div>
+        `).join('');
+        updateGlobalIndicators();
+      }
+
+      $('#popup-rules-list').addEventListener('click', (e) => {
+        const del = e.target.closest('[data-pop-del]');
+        if (!del) return;
+        state.popups = state.popups.filter((p) => p.id !== del.dataset.popDel);
+        saveState(true);
+        renderPopups();
+      });
+
+      $('#btn-add-popup').addEventListener('click', () => {
+        const title = $('#new-popup-title').value.trim();
+        const action = $('#new-popup-action').value;
+        if (!title) { showToast('Nhập tiêu đề cửa sổ popup.', 'warn'); return; }
+        state.popups.push({ id: uid('pop'), title, action });
+        $('#new-popup-title').value = '';
+        saveState(true);
+        renderPopups();
+      });
+
+      function renderSafety() {
+        const defs = [
+          { key: 'maximizeSap', label: 'Phóng to cửa sổ SAP GUI khi chạy' },
+          { key: 'deleteOldFile', label: 'Xóa file Excel cũ trước khi xuất mới' },
+          { key: 'autoUploadGgs', label: 'Tự gọi PowerShell đẩy lên GGS sau khi xuất' },
+          { key: 'blockInput', label: 'Khóa chuột/phím khi đang gõ (cẩn thận khi debug)' }
+        ];
+        $('#safety-toggles-list').innerHTML = defs.map((d) => `
+          <div class="row-between" style="padding:6px 0">
+            <span style="font-size:13px">${esc(d.label)}</span>
+            <button type="button" class="switch" role="switch" aria-checked="${!!state.safety[d.key]}" data-safety="${d.key}" aria-label="${esc(d.label)}"></button>
+          </div>
+        `).join('');
+      }
+
+      $('#safety-toggles-list').addEventListener('click', (e) => {
+        const sw = e.target.closest('[data-safety]');
+        if (!sw) return;
+        const k = sw.dataset.safety;
+        state.safety[k] = !state.safety[k];
+        saveState(true);
+        renderSafety();
+      });
+
+      // ---------- Code Generators ----------
+      function mapKeyToAutoIt(raw) {
+        const s = String(raw || '').trim();
+        const lower = s.toLowerCase();
+        const fnMatch = lower.match(/^(ctrl\+)?(shift\+)?(alt\+)?f(\d{1,2})$/);
+        if (fnMatch) {
+          return `${fnMatch[1] ? '^' : ''}${fnMatch[2] ? '+' : ''}${fnMatch[3] ? '!' : ''}{F${fnMatch[4]}}`;
+        }
+        if (lower === 'enter') return '{ENTER}';
+        if (lower === 'tab') return '{TAB}';
+        if (lower === 'esc' || lower === 'escape') return '{ESC}';
+        if (lower === 'space') return '{SPACE}';
+        return s;
+      }
+
+      function stepToAutoIt(step, job) {
+        const ms = Math.max(0, parseInt(step.delay, 10) || Number(state.config.waitMs) || 2000);
+        const detail = step.detail || '';
+        if (step.type === 'T-Code') {
+          const code = detail.replace(/^\/n/i, '').trim();
+          return `    Send("/n${au3Esc(code)}{ENTER}") ; Mở T-Code ${code}\n    Sleep(${ms})`;
+        }
+        if (step.type === 'Phím') {
+          const k = mapKeyToAutoIt(detail);
+          return `    Send("${au3Esc(k)}") ; Phím: ${detail}\n    Sleep(${ms})`;
+        }
+        if (step.type === 'Dán List') {
+          return `    ClipPut($g_List1)\n    Send("^v") ; ${detail}\n    Sleep(${ms})`;
+        }
+        if (step.type === 'Click / Tọa độ') {
+          const m = detail.match(/(\d+)\s*,\s*(\d+)/);
+          if (m) return `    MouseClick("left", ${m[1]}, ${m[2]}, 1, 10) ; ${detail}\n    Sleep(${ms})`;
+          return `    ; TODO: Điền tọa độ X, Y cho bước: ${detail}\n    Sleep(${ms})`;
+        }
+        if (step.type === 'Chờ màn hình') {
+          return `    Sleep(${ms}) ; ${detail}`;
+        }
+        if (step.type === 'Xuất Excel') {
+          const rawPath = detail.includes('\\') ? detail : (job.exportPath || 'D:\\SAP\\EXPORT.xlsx');
+          const au3Path = rawPath.includes('%DESKTOP%')
+            ? `@DesktopDir & "${au3Esc(rawPath.replace('%DESKTOP%', ''))}"`
+            : `"${au3Esc(rawPath)}"`;
+          const delLine = state.safety.deleteOldFile
+            ? `    If FileExists(${au3Path}) Then FileDelete(${au3Path})\n`
+            : '';
+          return `${delLine}    Send("^+{F7}") ; Mở xuất Excel SAP\n    Sleep(1500)\n    Send(${au3Path} & "{ENTER}")\n    Sleep(${ms})`;
+        }
+        if (step.type === 'Đồng bộ GGS') {
+          const task = state.syncTasks.find((t) => t.name === detail) || state.syncTasks[0];
+          const rawPath = task ? task.excelPath : (job.exportPath || 'D:\\SAP\\TEST.xlsx');
+          const au3Path = rawPath.includes('%DESKTOP%')
+            ? `@DesktopDir & "${au3Esc(rawPath.replace('%DESKTOP%', ''))}"`
+            : `"${au3Esc(rawPath)}"`;
+          const tab = task ? (task.sheetTab || task.name) : (state.config.ggsTab || 'Sheet1');
+          const sid = task && task.sheetId ? task.sheetId : '$g_GoogleSheetId';
+          const sidExpr = sid === '$g_GoogleSheetId' ? '$g_GoogleSheetId' : `"${au3Esc(sid)}"`;
+          const mode = task ? task.mode : state.config.ggsMode;
+          return `    _UploadToGoogleSheets(${au3Path}, ${sidExpr}, "${au3Esc(tab)}", "${au3Esc(mode)}")\n    Sleep(${ms})`;
+        }
+        return `    Send("${au3Esc(detail)}") ; ${step.type}\n    Sleep(${ms})`;
+      }
+
+      function generateAutoIt() {
+        const listStr = state.list1.map(au3Esc).join('" & @CRLF & "');
+        const sheetId = extractSheetId(state.config.ggsLink);
+        const enabledWfs = state.workflows.filter((w) => w.enabled);
+
+        const wfCalls = enabledWfs.map((wf) => `    _Run_${wf.id.replace(/[^a-zA-Z0-9_]/g, '_')}() ; ${wf.name}`).join('\n');
+        const wfFuncs = enabledWfs.map((wf) => {
+          const fnName = `_Run_${wf.id.replace(/[^a-zA-Z0-9_]/g, '_')}`;
+          const acc = state.accounts.find((a) => a.id === wf.accountId);
+          const job = state.jobs[wf.jobKey];
+          const user = acc ? acc.user : state.config.sapUser;
+          const pass = (acc && acc.pass) ? acc.pass : (state.config.sapPass || 'MAT_KHAU_CUA_ANH');
+          const stepsCode = job ? job.steps.map((s) => stepToAutoIt(s, job)).join('\n') : '    ; (Job không có bước)';
+          return `Func ${fnName}()
+    ; Luồng: ${wf.name} | Tài khoản: ${user}
+    Run($g_SapPath)
+    If WinWaitActive("SAP Logon", "", 15) = 0 Then
+        BlockInput(0)
+        MsgBox(48, "duongkaka auto", "Không mở được SAP Logon!")
+        Return
+    EndIf
+    Sleep(${Number(state.config.waitMs) || 2000})
+    ${state.safety.maximizeSap ? 'WinSetState("SAP", "", @SW_MAXIMIZE)' : '; Giữ nguyên kích thước cửa sổ'}
+    Send("${au3Esc(user)}{TAB}${au3Esc(pass)}{ENTER}")
+    WinWaitActive("SAP Easy Access", "", 20)
+    Sleep(${Number(state.config.waitMs) || 2000})
+${stepsCode}
+EndFunc`;
+        }).join('\n\n');
+
+        const popupLines = state.popups.map((p) => {
+          if (p.action === 'PAUSE') {
+            return `    If WinActive("${au3Esc(p.title)}") Then
+        BlockInput(0)
+        AdlibUnRegister("_HandleSapPopups")
+        MsgBox(48, "duongkaka auto", "Gặp hộp thoại: ${au3Esc(p.title)} — Vui lòng xử lý rồi nhấn OK.")
+        AdlibRegister("_HandleSapPopups", 500)
+    EndIf`;
+          }
+          return `    If WinActive("${au3Esc(p.title)}") Then Send("${au3Esc(p.action)}")`;
+        }).join('\n');
+
+        const uploadFn = state.safety.autoUploadGgs ? `
+Func _UploadToGoogleSheets($sExcelPath, $sSheetId, $sSheetTab, $sMode)
+    If $g_GasWebAppUrl = "" Then
+        ConsoleWrite("Bo qua upload GGS vi chua dien $g_GasWebAppUrl" & @CRLF)
+        Return
+    EndIf
+    Local $sPs1 = @ScriptDir & "\\upload_to_ggs.ps1"
+    If Not FileExists($sPs1) Then
+        MsgBox(48, "duongkaka auto", "Không tìm thấy file upload_to_ggs.ps1 cùng thư mục!")
+        Return
+    EndIf
+    Local $sCmd = 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "' & $sPs1 & '"' & _
+        ' -FilePath "' & $sExcelPath & '"' & _
+        ' -WebAppUrl "' & $g_GasWebAppUrl & '"' & _
+        ' -SheetId "' & $sSheetId & '"' & _
+        ' -SheetName "' & $sSheetTab & '"' & _
+        ' -Mode "' & $sMode & '"' & _
+        ' -Token "' & $g_GasToken & '"'
+    RunWait($sCmd, @ScriptDir, @SW_HIDE)
+EndFunc` : `
+Func _UploadToGoogleSheets($sExcelPath, $sSheetId, $sSheetTab, $sMode)
+    ; Đã tắt tùy chọn tự đẩy GGS trong tab Tài khoản & Popup
+EndFunc`;
+
+        return `; ============================================================================
+; duongkaka auto — AutoIt v3 Script (Sinh tự động từ app HTML v2.0)
+; Nhấn F5 trong SciTE để chạy ngay | Ctrl+F7 để build thành .exe
+; Phím nóng khẩn cấp: PAUSE = Tạm dừng | ESC = Dừng ngay
+; ============================================================================
+#RequireAdmin
+Opt("WinTitleMatchMode", 2)
+Opt("SendKeyDelay", 45)
+
+Global $g_Paused = False
+Global $g_SapPath = "${au3Esc(state.config.sapPath)}"
+Global $g_List1 = "${listStr}"
+Global $g_GoogleSheetId = "${au3Esc(sheetId)}"
+Global $g_GasWebAppUrl = "${au3Esc(state.config.gasUrl)}"
+Global $g_GasToken = "${au3Esc(state.config.gasToken)}"
+Global $g_GgsWriteMode = "${au3Esc(state.config.ggsMode)}"
+Global $g_ExportTimeout = ${Number(state.config.exportTimeoutSec) || 120}
+
+HotKeySet("{PAUSE}", "_TogglePause")
+HotKeySet("{ESC}", "_EmergencyStop")
+
+AdlibRegister("_HandleSapPopups", 500)
+${state.safety.blockInput ? 'BlockInput(1) ; Khóa chuột/phím' : '; BlockInput đang tắt'}
+
+_Main()
+
+${state.safety.blockInput ? 'BlockInput(0)' : ''}
+AdlibUnRegister("_HandleSapPopups")
+MsgBox(64, "duongkaka auto", "Đã hoàn tất ${enabledWfs.length} luồng tự động!")
+Exit
+
+Func _Main()
+${wfCalls || '    MsgBox(48, "duongkaka auto", "Không có luồng nào đang bật!")'}
+EndFunc
+
+${wfFuncs}
+${uploadFn}
+
+Func _HandleSapPopups()
+${popupLines || '    ; Không có quy tắc popup'}
+EndFunc
+
+Func _TogglePause()
+    $g_Paused = Not $g_Paused
+    While $g_Paused
+        Sleep(200)
+    WEnd
+EndFunc
+
+Func _EmergencyStop()
+    ${state.safety.blockInput ? 'BlockInput(0)' : ''}
+    AdlibUnRegister("_HandleSapPopups")
+    MsgBox(48, "duongkaka auto", "Đã dừng khẩn cấp bằng phím ESC!")
+    Exit
+EndFunc
+`;
+      }
+
+      function generateGas() {
+        const sheetId = extractSheetId(state.config.ggsLink);
+        const token = state.config.gasToken || '';
+        return `// ============================================================================
+// duongkaka auto — Google Apps Script Web App Receiver (Code.gs)
+// Hướng dẫn: Dán vào Tiện ích mở rộng -> Apps Script của file Google Sheet
+// Deploy -> New deployment -> Web app -> Execute as: Me -> Access: Anyone
+// ============================================================================
+var DEFAULT_SHEET_ID = ${JSON.stringify(sheetId)};
+var DEFAULT_SHEET_NAME = ${JSON.stringify(state.config.ggsTab || 'Sheet1')};
+var SHARED_TOKEN = ${JSON.stringify(token)}; // Để trống nếu không kiểm tra token
+
+function jsonResponse(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doGet() {
+  return jsonResponse({
+    ok: true,
+    service: "duongkaka-auto",
+    hasDefaultSheetId: Boolean(DEFAULT_SHEET_ID),
+    timestamp: new Date().toISOString()
+  });
+}
+
+function doPost(e) {
+  var lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    var payload = JSON.parse((e && e.postData && e.postData.contents) || "{}");
+    if (SHARED_TOKEN && payload.token !== SHARED_TOKEN) {
+      return jsonResponse({ ok: false, error: "Invalid token" });
+    }
+
+    var sheetId = payload.sheetId || DEFAULT_SHEET_ID;
+    var ss = sheetId ? SpreadsheetApp.openById(sheetId) : SpreadsheetApp.getActiveSpreadsheet();
+    var tabName = payload.sheetName || DEFAULT_SHEET_NAME || "Sheet1";
+    var sheet = ss.getSheetByName(tabName) || ss.insertSheet(tabName);
+
+    var mode = payload.mode || ${JSON.stringify(state.config.ggsMode)};
+    var rawRows = Array.isArray(payload.rows) ? payload.rows : [];
+    if (rawRows.length === 0) {
+      return jsonResponse({ ok: true, rowsWritten: 0, mode: mode, sheetName: tabName });
+    }
+
+    // Chuẩn hóa số cột cho mọi dòng (tránh lỗi setValues lệch số cột)
+    var maxCols = rawRows.reduce(function(m, r) { return Math.max(m, r.length); }, 0);
+    var rows = rawRows.map(function(r) {
+      var copy = r.slice();
+      while (copy.length < maxCols) copy.push("");
+      return copy;
+    });
+
+    var startRow = 1;
+    if (mode === "clear_keep_header") {
+      var last = sheet.getLastRow();
+      if (last > 1) {
+        sheet.getRange(2, 1, last - 1, Math.max(sheet.getMaxColumns(), maxCols)).clearContent();
+      }
+      startRow = 2;
+    } else if (mode === "append_last_row") {
+      startRow = sheet.getLastRow() + 1;
+    } else if (mode === "replace_all") {
+      sheet.clearContents();
+      startRow = 1;
+    }
+
+    sheet.getRange(startRow, 1, rows.length, maxCols).setValues(rows);
+
+    return jsonResponse({
+      ok: true,
+      mode: mode,
+      sheetName: tabName,
+      startRow: startRow,
+      rowsWritten: rows.length,
+      cols: maxCols,
+      updatedAt: new Date().toISOString()
+    });
+  } catch (err) {
+    return jsonResponse({ ok: false, error: String(err) });
+  } finally {
+    lock.releaseLock();
+  }
+}
+`;
+      }
+
+      function generatePs1() {
+        return `# ============================================================================
+# duongkaka auto — Windows PowerShell Uploader (upload_to_ggs.ps1)
+# Đọc file .xlsx (qua Excel COM) hoặc .csv và đẩy thẳng lên Apps Script Web App
+# ============================================================================
+param(
+  [Parameter(Mandatory=$true)][string]$FilePath,
+  [Parameter(Mandatory=$true)][string]$WebAppUrl,
+  [string]$SheetId = "",
+  [string]$SheetName = "Sheet1",
+  [string]$Mode = "clear_keep_header",
+  [string]$Token = "",
+  [bool]$SkipHeader = $true
+)
+
+$ErrorActionPreference = "Stop"
+
+if (-not (Test-Path -LiteralPath $FilePath)) {
+  throw "Không tìm thấy file: $FilePath"
+}
+
+$ext = [System.IO.Path]::GetExtension($FilePath).ToLowerInvariant()
+$rows = @()
+
+if ($ext -eq ".csv" -or $ext -eq ".tsv") {
+  $delim = if ($ext -eq ".tsv") { "\`t" } else { "," }
+  $lines = Get-Content -LiteralPath $FilePath -Encoding UTF8
+  foreach ($line in $lines) {
+    if ([string]::IsNullOrWhiteSpace($line)) { continue }
+    $rows += ,($line -split $delim)
+  }
+} else {
+  $excel = New-Object -ComObject Excel.Application
+  $excel.Visible = $false
+  $excel.DisplayAlerts = $false
+  $wb = $null
+  try {
+    $wb = $excel.Workbooks.Open($FilePath, $null, $true)
+    $ws = $wb.Worksheets.Item(1)
+    $used = $ws.UsedRange
+    $values = $used.Value2
+    if ($values -is [System.Object[,]]) {
+      $rCount = $values.GetLength(0)
+      $cCount = $values.GetLength(1)
+      for ($r = 1; $r -le $rCount; $r++) {
+        $row = New-Object System.Collections.Generic.List[object]
+        for ($c = 1; $c -le $cCount; $c++) {
+          $v = $values[$r, $c]
+          $row.Add($(if ($null -eq $v) { "" } else { [string]$v }))
+        }
+        $rows += ,($row.ToArray())
+      }
+    }
+  } finally {
+    if ($wb) { $wb.Close($false) | Out-Null; [System.Runtime.InteropServices.Marshal]::ReleaseComObject($wb) | Out-Null }
+    $excel.Quit()
+    [System.Runtime.InteropServices.Marshal]::ReleaseComObject($excel) | Out-Null
+    [GC]::Collect()
+  }
+}
+
+if ($SkipHeader -and $Mode -ne "replace_all" -and $rows.Count -gt 0) {
+  $rows = @($rows | Select-Object -Skip 1)
+}
+
+$payload = @{
+  sheetId = $SheetId
+  sheetName = $SheetName
+  mode = $Mode
+  token = $Token
+  rows = $rows
+} | ConvertTo-Json -Depth 5 -Compress
+
+$utf8 = [System.Text.Encoding]::UTF8.GetBytes($payload)
+$resp = Invoke-RestMethod -Uri $WebAppUrl -Method Post -ContentType "text/plain; charset=utf-8" -Body $utf8
+Write-Host ("Uploaded " + $rows.Count + " rows -> " + ($resp | ConvertTo-Json -Compress))
+`;
+      }
+
+      function getCurrentCodeBundle() {
+        if (currentCodeTab === 'gas') return { filename: 'Code.gs', meta: 'Google Apps Script · Có doGet health check + LockService', content: generateGas() };
+        if (currentCodeTab === 'ps1') return { filename: 'upload_to_ggs.ps1', meta: 'Windows PowerShell · Đọc .xlsx / .csv → POST UTF-8 JSON', content: generatePs1() };
+        return { filename: 'duongkaka_auto.au3', meta: 'AutoIt v3 · Hotkey: Pause = Tạm dừng | Esc = Dừng ngay', content: generateAutoIt() };
+      }
+
+      function renderCodePreview() {
+        const b = getCurrentCodeBundle();
+        $('#code-meta-label').textContent = b.meta;
+        $('#code-preview').textContent = b.content;
+      }
+
+      $$('.subtab').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          currentCodeTab = btn.dataset.codeTab;
+          $$('.subtab').forEach((b) => b.classList.toggle('active', b === btn));
+          renderCodePreview();
+        });
+      });
+
+      $('#btn-regen-code').addEventListener('click', () => { renderCodePreview(); showToast('Đã tạo lại mã từ cấu hình mới nhất!', 'ok'); });
+      $('#btn-copy-code').addEventListener('click', () => {
+        const b = getCurrentCodeBundle();
+        copyText(b.content, `Đã sao chép ${b.filename}!`);
+      });
+      $('#btn-download-code').addEventListener('click', () => {
+        const b = getCurrentCodeBundle();
+        downloadFile(b.filename, b.content);
+      });
+
+      // ---------- Export / Import JSON Config ----------
+      $('#btn-export-cfg').addEventListener('click', () => {
+        const clone = structuredClone(state);
+        clone.config.sapPass = '';
+        clone.accounts = clone.accounts.map((a) => ({ ...a, pass: '' }));
+        downloadFile('duongkaka_config.json', JSON.stringify(clone, null, 2), 'application/json');
+      });
+
+      $('#btn-import-cfg').addEventListener('click', () => $('#import-cfg-file').click());
+      $('#import-cfg-file').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const parsed = JSON.parse(String(reader.result));
+            const def = createDefaultState();
+            state = {
+              ...def,
+              ...parsed,
+              config: { ...def.config, ...(parsed.config || {}) },
+              safety: { ...def.safety, ...(parsed.safety || {}) }
+            };
+            currentJobKey = Object.keys(state.jobs)[0] || '';
+            saveState(true);
+            renderAll();
+            showToast('Đã nhập cấu hình thành công!', 'ok');
+          } catch {
+            showToast('File JSON không hợp lệ.', 'err');
+          }
+          e.target.value = '';
+        };
+        reader.readAsText(file, 'utf-8');
+      });
+
+      // ---------- Boot ----------
+      function renderAll() {
+        syncConfigInputsFromState();
+        renderWorkflows();
+        renderJobs();
+        renderList1();
+        renderSyncTasks();
+        renderAccounts();
+        renderPopups();
+        renderSafety();
+        renderCodePreview();
+      }
+
+      renderAll();
+      appendLog('[duongkaka auto v2.0] Đã khởi động sạch — không chứa ID/mật khẩu cứng.', 'ok');
+      appendLog('Bước 1: Dán Link Google Sheets & Link Web App (/exec) ở khung Cấu hình nhanh.', 'muted');
+      appendLog('Bước 2: Sang tab "Xuất mã tự động" tải đủ 3 file (.au3, Code.gs, upload_to_ggs.ps1) để chạy tự động trên Windows.', 'muted');
+    })();
+  </script>
+</body>
+</html>
